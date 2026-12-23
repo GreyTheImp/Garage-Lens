@@ -12,6 +12,11 @@ Highlight a car or bike in Scooter Bros to see its portrait beside the phone. Th
 
 [Windows setup](https://github.com/GreyTheImp/Garage-Lens/releases/download/v0.6.0/Garage-Lens-Setup.exe) · [Manual ZIP](https://github.com/GreyTheImp/Garage-Lens/releases/download/v0.6.0/Garage-Lens-0.6.0-manual.zip) · [Release notes](https://github.com/GreyTheImp/Garage-Lens/releases/tag/v0.6.0)
 
+
+**PengVIn (native Linux):** The [PengVIn build](pengvin/README.md) provides automatic, individual snapshots of registered vehicles, including their recorded customizations. It requires PengVIn 0.3.1 and VISE. See its build instructions and compatibility details.
+
+**Vodka (Windows x64):** The [Vodka build](vodka/README.md) provides the same automatic 528 × 312 vehicle snapshots using VISE 0.9.8. The Windows plugin loaded in an isolated Vodka run and its offline preview checks passed. Live background capture in Vodka remains unverified.
+
 ## Install or update
 
 1. Close the game and run **Garage-Lens-Setup.exe** on Windows 10 or 11 x64 with .NET Framework 4.8.

@@ -1,0 +1,8 @@
+name = "Garage Lens Snapshots"
+version = "0.7.0-pengvin.2"
+author = "Garage Lens and ViceGaragePics contributors"
+description = "Shows individual in-game snapshots of registered vehicles beside the phone."
+library = "libgarage_lens.so"
+requires = ["vise"]
+abi = "1.6"
+enabled = false

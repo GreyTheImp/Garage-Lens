@@ -1,0 +1,25 @@
+Garage Lens Snapshots for Vodka 0.7.0-vodka.1
+
+Validation status
+  This is a preview release. VISE successfully loaded the native Windows ASI in Vodka.
+  The Windows preview compositor passed offline rendering checks. Live background capture
+  in Vodka remains unverified.
+
+Requirements
+  Windows x64 Vodka; title build 1.0.2.1; VISE 0.9.8 with Luau and HUD enabled.
+  Download and install VISE using its official installer:
+  https://github.com/letilav0/VISE/releases/tag/v0.9.8
+
+Installation
+1. Close Vodka and the game. Locate the folder containing vodka.exe and vise_core.dll.
+2. Back up any existing plugins\GarageLens.asi and scripts\GarageLens.luau.
+   If upgrading original Garage Lens, retain your customized GarageLens.ini.
+3. Extract this archive into the runner folder. Merge plugins and scripts, replacing the old Garage Lens ASI and script.
+4. If ViceGaragePics.asi is already installed, move it out of the VISE plugins folder before launching. Both mods use the same capture camera hooks.
+5. In story mode, head outdoors on dry land. Give the background camera time to photograph each saved vehicle. Open Scooter Bros and highlight a registered vehicle.
+
+Ctrl+Shift+L toggles the preview. New registrations and changed appearances automatically queue a fresh 528 x 312 photo. Photos are kept in plugins\GarageLens\vehicle-snapshots. Existing low-resolution photos remain visible while upgrading. The mod reads vehicle records but does not edit story saves. If a car's photo is pending, continue playing outdoors.
+
+Log: vise.log (beside vise_core.dll), lines beginning Garage Lens Snapshots or Garage Lens Native.
+
+The licenses directory contains the original licenses and notices, including credits for Garage Lens, ViceGaragePics, VISE and ViceHook. Original game files, personal save data, and snapshot caches are not bundled.
