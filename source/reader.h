@@ -3,6 +3,7 @@
 #include <windows.h>
 #include "vise.hpp"
 #include "phone.h"
+#include "real/real.h"
 #include <vise/near_hook.hpp>
 #include <mutex>
 #include <cstring>
@@ -40,6 +41,7 @@ inline void VISE_CALL observe(Call* call,void* context) {
      std::lock_guard guard(lock);
      if(active.load()==serial)capture.observe(query.hash,row.title,row.size);
    }
+   if(row.size)real::rowAdded(call->args[0],row.title);
    fn(call);return;
  }
  const uint64_t modelOrItem=call->args[0];
@@ -109,6 +111,7 @@ struct Reader {
  bool owned=false,attached=false;
  uint64_t start=0,serial=0;
  unsigned samples=0;
+ bool seen=false; // whether the last capture read anything
  GarageList list;
  bool bind(vise::Host host){return attached=garage::attach(host);}
  ~Reader(){if(attached){stop();garage::detach();}}
@@ -126,6 +129,7 @@ struct Reader {
    ++samples;
    std::lock_guard guard(garage::lock);
    auto& next=garage::capture;
+   seen=next.count||next.items||next.bound||next.pending||next.invalid||next.brokenTitles;
    if(next.ready()){stop();list=next;return complete;}
    if(next.invalid||GetTickCount64()-start>1500){stop();return failed;}
    return waiting;

@@ -9,13 +9,21 @@ local emit = vise.events.emit
 local packet = buffer.create(64)
 local live, active, sub, elapsed, previous = false, false, false, 0, nil
 local firstFocus = nil
+-- The game stops its ticks while the pause menu is open. A long gap in real
+-- time is therefore a pause: the phone may then look closed for a moment.
+local lastClock, resumed = nil, 0
 local function reset()
     firstFocus = nil
     active, sub, previous = false, false, nil
     emit("GLNative:clear")
 end
 local function update(dt)
+    local clock = vise.time.clock()
+    if lastClock and clock - lastClock > 0.7 then resumed = 1.5
+    else resumed = math.max(0, resumed - dt) end
+    lastClock = clock
     if not phone.is_open() then
+        if live and resumed > 0 then return end
         if live then reset() end
         live = false
         return
