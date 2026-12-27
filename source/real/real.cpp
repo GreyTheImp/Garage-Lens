@@ -610,6 +610,9 @@ std::map<uint32_t, std::vector<File>> g_files;  // the newest last
 struct Row { uint32_t number = 0, title = 0, kind = 0; bool operator==(const Row&) const = default; };
 struct Rows { std::vector<Row> rows; std::vector<uint32_t> empty; std::vector<real::Owned> cars; bool found = false; };
 Rows g_now, g_before;  // g_before: the last page whose cars were found
+std::map<uint32_t, uint64_t> g_models;  // the model of each base kit, as the game says
+std::map<uint32_t, real::Owned> g_known;  // every car seen with a record since the start: the game can drop the record of an impounded one
+std::vector<std::pair<uint64_t, real::Owned>> g_byModel;  // the cars with a record, and the player's own without one, as the page was opened
 std::atomic<unsigned> g_turn{0};
 
 uint64_t lookOf(const cars::Car& c) { return cars::mix(c.look, &kStyle, sizeof(kStyle)); }
@@ -807,6 +810,20 @@ void photograph(const std::vector<cars::Car>& todo) {
     else if (r.made) g_rests = 0;
 }
 
+// The game knows the model of every base kit (its code at 0x4AAAD00 looks the kit up and gives the model's 64-bit key). Asked until it does.
+void learnModels() {
+    for (const cars::Car& c : cars::records()) {
+        {
+            std::lock_guard l(g_lock);
+            g_known[c.key] = {c.key, c.base, lookOf(c)};
+            if (g_models.count(c.base)) continue;
+        }
+        const uint64_t model = nat::invoke<uint64_t>(0x745232A5EAF4CDBFull, static_cast<int>(c.base));
+        std::lock_guard l(g_lock);
+        if (model) g_models[c.base] = model;
+    }
+}
+
 constexpr uint64_t kSettled = 45000;  // of play without a break, after a start, a load or a black screen
 void script() {
     if (host::gameBuild() != kBuild) return logf("not the game version this was made for: no photos of your own cars");
@@ -817,6 +834,7 @@ void script() {
     happened(1);
     uint64_t last = GetTickCount64(), played = 0, again = 0;  // again: when one that failed is due
     uint32_t loads = g_loads;
+    uint64_t learned = 0;
     for (;;) {
         host::wait(250);
         const uint64_t now = GetTickCount64();
@@ -824,6 +842,7 @@ void script() {
         played += (std::min)(now - last, uint64_t{500}), last = now;
         if (loads != g_loads) g_rest = 0, g_rests = 0;
         if (loads != g_loads || !playing()) loads = g_loads, played = 0;
+        if (played > 2000 && now - learned > 10000) learned = now, learnModels();
         if ((!g_why && !(again && now >= again)) || now - g_at < 3000 || played < kSettled || now < g_rest) continue;  // a moment for the game to finish what it is at
         if (obstacle()) { host::wait(1000); continue; }
         const uint32_t why = g_why.exchange(0);
@@ -852,32 +871,35 @@ uint64_t g_field = 0;  // that page; script thread only, like all below
 constexpr bool nearPage(uint64_t p, uint64_t page) { return p >= 0x10000 && !(p & 7) && (p > page ? p - page : page - p) < 0x10000000; }
 bool inScript(uint64_t p) { return nearPage(p, g_field); }
 
-// The keys of a list of cars; false when it is no such list: at least half of them have to be cars the game has saved.
-bool keysOf(uint64_t list, const std::vector<cars::Car>& saved, std::vector<uint32_t>& keys) {
+// The keys of a list of cars, and how many of them are the player's; false when it is no such list.
+bool keysOf(uint64_t list, const std::vector<uint32_t>& ours, std::vector<uint32_t>& keys, size_t& known) {
     const uint64_t array = get<uint64_t>(list + 8);
     const uint32_t n = get<uint32_t>(list + 0x10);
     keys.clear();
     if (!n) return true;
     if (n > 1000 || !inScript(array) || get<uint32_t>(array + 0x10) != 0x40 || n > get<uint32_t>(array + 8)) return false;
-    uint32_t known = 0;
     for (uint32_t i = 0; i < n; i++) {
         const uint32_t key = get<uint32_t>(array + 0x28 + 0x40ull * i + 0x34);
-        known += std::any_of(saved.begin(), saved.end(), [&](const cars::Car& c) { return c.key == key; });
+        known += std::find(ours.begin(), ours.end(), key) != ours.end();
         keys.push_back(key);
     }
-    return known * 2 >= n;
+    return true;
 }
-bool listsAt(const uint64_t (&at)[3], const std::vector<cars::Car>& saved, std::vector<uint32_t>& out) {
+// At least half of all the cars have to be the player's, counted over the three lists together (ViceGaragePics 0.3.4): an impounded car whose look the game
+// had dropped, alone in its list, cost all the others their pictures.
+bool listsAt(const uint64_t (&at)[3], const std::vector<uint32_t>& ours, std::vector<uint32_t>& out) {
     if (!inScript(at[0]) || !inScript(at[1]) || !inScript(at[2]) || at[0] == at[1] || at[1] == at[2] || at[0] == at[2]) return false;
     const uint64_t kind = get<uint64_t>(at[0]);
     if (!kind || get<uint64_t>(at[1]) != kind || get<uint64_t>(at[2]) != kind) return false;
     std::vector<uint32_t> garage, impounded;
-    if (!keysOf(at[0], saved, out) || !keysOf(at[1], saved, garage) || !keysOf(at[2], saved, impounded) || out.size() + garage.size() + impounded.size() == 0) return false;
+    size_t known = 0;
+    if (!keysOf(at[0], ours, out, known) || !keysOf(at[1], ours, garage, known) || !keysOf(at[2], ours, impounded, known)) return false;
+    if (const size_t all = out.size() + garage.size() + impounded.size(); !all || known * 2 < all) return false;
     out.insert(out.end(), impounded.begin(), impounded.end()), out.insert(out.end(), garage.begin(), garage.end());
     return true;
 }
 // Looks for the three in the memory from 128 KB before the page to 4 KB after it, nearest first. Read this way a page that isn't there costs no fault.
-bool scan(uint64_t field, const std::vector<cars::Car>& saved, std::vector<uint32_t>& out) {
+bool scan(uint64_t field, const std::vector<uint32_t>& ours, std::vector<uint32_t>& out) {
     constexpr uint32_t kBack = 0x20000, kAhead = 0x1000;
     static std::vector<uint64_t> mem;
     if (field < 0x10000 + uint64_t{kBack}) return false;
@@ -890,7 +912,7 @@ bool scan(uint64_t field, const std::vector<cars::Car>& saved, std::vector<uint3
     }
     for (size_t i = mem.size() - 2; i-- > 0;) {
         const uint64_t at[3] = {mem[i], mem[i + 1], mem[i + 2]};
-        if (listsAt(at, saved, out)) return true;
+        if (listsAt(at, ours, out)) return true;
     }
     return false;
 }
@@ -909,7 +931,16 @@ void addRow(uint64_t field, uint32_t title) {
     static uint64_t searchedAt = 0;
     const uint64_t now = GetTickCount64();
     if (!number && n == 1) {  // the first row of a page
+        const std::vector<cars::Car> known = cars::records();
+        const std::vector<uint32_t> owned = cars::ownedKeys(false);
         std::lock_guard l(g_lock);
+        std::map<uint32_t, real::Owned> now_;
+        for (const uint32_t key : owned)
+            if (const auto k = g_known.find(key); k != g_known.end()) now_[key] = k->second;
+        for (const cars::Car& c : known) now_[c.key] = g_known[c.key] = {c.key, c.base, lookOf(c)};
+        g_byModel.clear();
+        for (const auto& [key, car] : now_)
+            if (const auto m = g_models.find(car.base); m != g_models.end()) g_byModel.push_back({m->second, car});
         if (g_now.found) g_before = std::move(g_now);
         g_now = {}, searched = 0, g_turn++;
     }
@@ -922,19 +953,29 @@ void addRow(uint64_t field, uint32_t title) {
     }
     if (searched == field && now - searchedAt < 5000) return;  // one search for a page
     searched = field, searchedAt = now;
-    const std::vector<cars::Car> saved = cars::all(false);
-    std::vector<uint32_t> keys;
-    // Not found: seen only when the app is opened again without the phone being closed. The page before still holds when every row is the same: see page().
-    if (!scan(field, saved, keys)) return;
+    // A car is theirs by its record or by who owns it: the game can drop the look of one that stays registered.
+    const std::vector<cars::Car> saved = cars::records();
+    const std::vector<uint32_t> owned = cars::ownedKeys(false);
+    std::vector<uint32_t> ours = owned, keys;
+    for (const cars::Car& c : saved) ours.push_back(c.key);
+    // Not found: the page before still holds when every row is the same, see page(). Otherwise by the model, see onlyOne().
+    // Opened again without the phone being closed, the page lies far from the lists; what it points to still lies by them (ViceGaragePics 0.3.4).
+    if (!scan(field, ours, keys) && !scan(list, ours, keys)) {
+        std::lock_guard l(g_lock);
+        logf("the app's page: its cars were not found beside it, %d cars known by their model", static_cast<int>(g_byModel.size()));
+        return;
+    }
     std::vector<real::Owned> found;
     bool unknown = false;
     for (const uint32_t key : keys) {
-        const auto c = std::find_if(saved.begin(), saved.end(), [&](const cars::Car& x) { return x.key == key; });
-        found.push_back(c == saved.end() ? real::Owned{} : real::Owned{key, c->base, lookOf(*c)});
-        unknown = unknown || c == saved.end();
+        std::lock_guard l(g_lock);
+        const auto k = g_known.find(key);  // no record any more: as it was last seen, else its last photo
+        found.push_back(k == g_known.end() ? real::Owned{key, 0, 0} : k->second);
+        unknown = unknown || std::find(owned.begin(), owned.end(), key) == owned.end();
     }
     if (unknown) happened(8);  // a car we don't know to be the player's: the script looks through what they own again
     std::lock_guard l(g_lock);
+    logf("the app's page: %d cars found beside it, %d known by their model", static_cast<int>(found.size()), static_cast<int>(g_byModel.size()));
     g_now.cars = std::move(found), g_now.found = true, g_turn++;
 }
 }  // namespace
@@ -969,6 +1010,16 @@ fs::path photo(const Owned& car) {
     if (f == g_files.end() || f->second.empty()) return {};
     for (const File& x : f->second) if (x.look == car.look) return x.path;
     return f->second.back().path;
+}
+Owned onlyOne(uint64_t model) {
+    std::lock_guard l(g_lock);
+    Owned found;
+    for (const auto& [m, car] : g_byModel)
+        if (m == model) {
+            if (found.key) return {};
+            found = car;
+        }
+    return found;
 }
 unsigned turn() { return g_turn; }
 }  // namespace real

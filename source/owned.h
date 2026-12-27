@@ -1,6 +1,7 @@
 #pragma once
 // Which of the player's own cars a row of the app is. Never a guess: when the
-// list the phone shows and the cars found beside it disagree, no row gets one.
+// list the phone shows and the cars found beside it disagree, a row only gets
+// one when the game has a single car of its model.
 #include "real/real.h"
 #include "standouts.h"
 #include <algorithm>
@@ -32,5 +33,7 @@ inline int carIndex(const GarageList& list,const real::Page& page,int row){
 inline real::Owned ownCar(const GarageList& list,const real::Page& page,int index){
  // Rows that say "Empty" and are not told apart from the others: no car is sure.
  if(!page.empty.empty()&&list.bound!=list.count+page.empty.size())return {};
- return index>=0&&size_t(index)<page.cars.size()&&samePage(list,page)?page.cars[size_t(index)]:real::Owned{};
+ if(!list.ready()||index<0||unsigned(index)>=list.count)return {};
+ if(samePage(list,page)&&page.cars[size_t(index)].key)return page.cars[size_t(index)];
+ return real::onlyOne(list.ids[size_t(index)]);
 }

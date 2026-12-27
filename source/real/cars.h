@@ -106,19 +106,18 @@ inline std::vector<uint32_t> ownedKeys(bool fresh) {
     return found;
 }
 
-// Every registered car and how it looks now. A record that can't be read whole is left out.
-inline std::vector<Car> all(bool freshOwners = true) {
+// Every car the game keeps a record of and how it looks now, registered or not. A record that can't be read whole is left out.
+inline std::vector<Car> records() {
     std::vector<Car> r;
     const uint64_t b = reinterpret_cast<uint64_t>(g_base);
     const uint32_t n = get<uint32_t>(b + kCount);
     const uint64_t list = get<uint64_t>(b + kRecords);
     if (!list || n > 1000) return r;
-    const std::vector<uint32_t> owned = ownedKeys(freshOwners);
     std::vector<uint32_t> parts;
     for (uint32_t i = 0; i < n; i++) {
         const uint64_t at = get<uint64_t>(list + 8ull * i);
         Saved s{};
-        if (!at || !copy(&s, reinterpret_cast<const void*>(at), sizeof(s)) || !s.key || std::find(owned.begin(), owned.end(), s.key) == owned.end() || !s.base || !s.count || s.count > 4000) continue;
+        if (!at || !copy(&s, reinterpret_cast<const void*>(at), sizeof(s)) || !s.key || !s.base || !s.count || s.count > 4000) continue;
         parts.assign(s.count, 0);
         if (!copy(parts.data(), reinterpret_cast<const void*>(s.parts), s.count * 4ull)) continue;
         const uint16_t seed = s.seed & 0x7FFF;
@@ -134,6 +133,14 @@ inline std::vector<Car> all(bool freshOwners = true) {
         memcpy(c.made.plate, s.plate, 8);
         r.push_back(std::move(c));
     }
+    return r;
+}
+// Only the registered ones.
+inline std::vector<Car> all(bool freshOwners = true) {
+    std::vector<Car> r = records();
+    if (r.empty()) return r;
+    const std::vector<uint32_t> owned = ownedKeys(freshOwners);
+    std::erase_if(r, [&](const Car& c) { return std::find(owned.begin(), owned.end(), c.key) == owned.end(); });
     return r;
 }
 

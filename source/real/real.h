@@ -17,5 +17,7 @@ struct Page { std::vector<Owned> cars; std::vector<uint32_t> empty; };  // the c
 Page page();
 // The photo to show for that car: of how it looks now, else the last one there is. Empty: none yet.
 std::filesystem::path photo(const Owned& car);
+// The one car of that model the game has a record of, as the last page was opened; none when there are more, or when the model is not known.
+Owned onlyOne(uint64_t model);
 unsigned turn();  // another number when the page or a photo is new
 }  // namespace real

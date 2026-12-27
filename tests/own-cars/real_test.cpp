@@ -73,8 +73,26 @@ int main() {
     q = rows(); add(q, 0, true), add(q, 1, false, 0), add(q, 2, false), add(q, 3, false); CHECK(real::page().cars.empty());   // a row without a known text
     q = rows(); add(q, 0, true), add(q, 1, false), add(q, 2, false), add(q, 3, false); CHECK(real::page().cars.size() == 3);  // the first one again
     const uint64_t at2 = take(24); put(at2, carList({0x11})), put(at2 + 8, carList({0x33, 0x22})), put(at2 + 16, carList({}));
-    g_why = 0; Drawn t = rows(); add(t, 0, false); g = real::page(); CHECK(g.cars.size() == 3 && g.cars[0].key == 0x11 && g.cars[1].key == 0 && g.cars[2].key == 0x22 && g_why == 8);
+    g_why = 0; Drawn t = rows(); add(t, 0, false); g = real::page(); CHECK(g.cars.size() == 3 && g.cars[0].key == 0x11 && g.cars[1].key == 0x33 && g.cars[2].key == 0x22 && g_why == 8);  // not known to be theirs yet: shown, and looked for
     real::rowAdded(0, 1), real::rowAdded(7, 1), real::rowAdded(0x7FF000000000, 1);  // not a page at all
+
+    // The lists not found beside the page (2026-12-27: one car out, "Empty", one impounded): by the model, when the game has one car of it.
+    memset(reinterpret_cast<void*>(at2), 0, 24); g_before = {}; g_now = {};
+    g_models = {{kits[0], ganado}, {kits[1], other}, {kits[2], model("aleutian")}}; CHECK(model("aleutian"));
+    t = rows(); add(t, 0, false), add(t, 1, true), add(t, 2, false); g = real::page(); CHECK(g.cars.empty() && g.empty == std::vector<uint32_t>{1});
+    fill({other, model("aleutian")}); CHECK(own_(0) == 0x22 && own_(1) == 0 && own_(2) == 0x33 && own_(3) == 0);
+    fill({other, ganado}); CHECK(own_(0) == 0x22 && own_(2) == 0);  // two of that model: not known which
+    CHECK(real::onlyOne(0).key == 0 && real::onlyOne(1).key == 0);
+    // An impounded car that is not among the player's at the moment, but has its record: the lists still count.
+    cars::g_owned = {0x22, 0x44}; const uint64_t at3 = take(24); put(at3, carList({0x22})), put(at3 + 8, carList({})), put(at3 + 16, carList({0x11}));
+    t = rows(); add(t, 0, false), add(t, 1, true), add(t, 2, false); g = real::page(); CHECK(g.cars.size() == 2 && g.cars[0].key == 0x22 && g.cars[1].key == 0x11 && own_(2) == 0x11);
+    CHECK(cars::all(false).size() == 2 && cars::records().size() == 4); cars::g_owned = {0x11, 0x22, 0x44};
+    // An impounded car the game keeps no record of (ViceGaragePics 0.3.4): still theirs, as it was last seen; after a start only its key is known.
+    const uint64_t full = records[0]; cars::Saved gone{}; records[0] = uint64_t(&gone); CHECK(cars::records().size() == 3);
+    t = rows(); add(t, 0, false), add(t, 1, true), add(t, 2, false); g = real::page(); CHECK(g.cars.size() == 2 && g.cars[1].key == 0x11 && g.cars[1].base == kits[0] && own_(0) == 0x22 && own_(2) == 0x11);
+    g_known.clear(); t = rows(); add(t, 0, false), add(t, 1, true), add(t, 2, false); g = real::page(); CHECK(g.cars.size() == 2 && g.cars[1].key == 0x11 && !g.cars[1].base && own_(0) == 0x22 && own_(2) == 0x11);
+    put(at3 + 16, carList({0x99, 0x98, 0x97})); g_now = {}; g_before = {}; t = rows(); add(t, 0, false); CHECK(real::page().cars.empty());  // more strangers than cars: not the lists
+    records[0] = full;
 
     // Files: the look now, else the last one; four kept; found again after a start.
     studio::Picture pic; pic.w = 508, pic.h = 227, pic.px.assign(508 * 227, 0xFF336699);
