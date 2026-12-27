@@ -109,6 +109,7 @@ struct Reader {
  bool owned=false,attached=false;
  uint64_t start=0,serial=0;
  unsigned samples=0;
+ bool seen=false; // whether the last capture read anything
  GarageList list;
  bool bind(vise::Host host){return attached=garage::attach(host);}
  ~Reader(){if(attached){stop();garage::detach();}}
@@ -126,6 +127,7 @@ struct Reader {
    ++samples;
    std::lock_guard guard(garage::lock);
    auto& next=garage::capture;
+   seen=next.count||next.items||next.bound||next.pending||next.invalid||next.brokenTitles;
    if(next.ready()){stop();list=next;return complete;}
    if(next.invalid||GetTickCount64()-start>1500){stop();return failed;}
    return waiting;

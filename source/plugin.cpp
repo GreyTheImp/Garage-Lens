@@ -15,6 +15,8 @@
 using namespace std;
 using Pixels=vector<uint32_t>;
 #include "art.h"
+#include "picture.h"
+#include "screen.h"
 namespace {
 struct Display {
  shared_ptr<const Pixels> pixels;
@@ -45,6 +47,15 @@ struct State {
  double delay=0;bool prevL=false;
  fs::path folder;
  bool portraits=true,debug=false;
+ // InPhone: the photo opens under the selected row, in the phone's own screen.
+ bool inPhone=false;
+ float brightness=.9f;
+ GarageList previous; // same phone session, in case the app opens without a new list
+ // Game time since the script last reported an open phone. The game stops its
+ // ticks while paused, so a pause never counts as silence.
+ double silence=9;
+ atomic<bool> screenWanted{false},listed{false};
+ unsigned choice=0;int chosenRow=-1; // guarded
  float xPercent=.15f,yPercent=.345f,widthPercent=.211f;
 };
 State* instance=nullptr;
@@ -60,17 +71,31 @@ void hide(State& s){
  lock_guard l(s.guard);s.panel.active=false;
 }
 
+void refresh(State& s){
+ if(!s.inPhone)return;
+ if(s.enabled&&s.listed&&s.silence<1.25){s.screenWanted=true;return;} // the worker starts it
+ s.screenWanted=false;screen::show(false);
+}
+
 const Car* preview(State& s,int row){
  return selectCard(s.reader.list,row,s.editionsOn,s.autoVenturas);
 }
 void choose(State& s){
  auto car=preview(s,s.row);
- if(s.wanted.exchange(car)!=car)hide(s);
+ if(s.inPhone){
+  s.listed=s.row>=0&&s.reader.list.ready();
+  {
+   lock_guard l(s.guard);
+   if(s.wanted!=car||s.chosenRow!=s.row||!s.choice){s.wanted=car;s.chosenRow=s.row;screen::select(++s.choice);}
+   if(car)s.prefetch={preview(s,s.row+1),s.row>0?preview(s,s.row-1):nullptr,preview(s,s.row+2)};
+  }
+  refresh(s);
+ }else if(s.wanted.exchange(car)!=car)hide(s);
  if(s.verbose()&&car)s.host.log(VISE_LOG_INFO,"Garage Lens Native: row "+to_string(s.row)+" "+car->id);
 }
 void reset(State& s){
- s.reader.stop();s.reader.list={};s.row=-1;s.wanted=nullptr;
- lock_guard l(s.guard);s.panel.active=false;s.prefetch={};
+ s.reader.stop();s.reader.list={};s.row=-1;s.listed=false;refresh(s);
+ lock_guard l(s.guard);s.wanted=nullptr;s.chosenRow=-1;s.panel.active=false;s.prefetch={};
 }
 void VISE_CALL phoneEvent(void* ctx,vise_str_view_t name,vise_str_view_t body) noexcept try{
  auto& s=*(State*)ctx;auto topic=vise::view(name);
@@ -78,10 +103,11 @@ void VISE_CALL phoneEvent(void* ctx,vise_str_view_t name,vise_str_view_t body) n
    s.testUntil=vise::view(body)=="1"?GetTickCount64()+50000:0;
    return;
  }
- if(topic=="GLNative:clear"){s.pulse=0;reset(s);return;}
- s.pulse=GetTickCount64();
- if(topic=="GLNative:pulse")return;
+ if(topic=="GLNative:clear"){s.pulse=0;s.silence=9;s.previous={};reset(s);return;}
+ s.pulse=GetTickCount64();s.silence=0;
+ if(topic=="GLNative:pulse"){refresh(s);return;}
  if(topic=="GLNative:begin"){
+   if(s.inPhone&&s.reader.list.ready())s.previous=s.reader.list;
    reset(s);
    if(s.verbose()){s.maxGap=0;s.watchUntil=GetTickCount64()+2000;}
    if(s.enabled&&!s.reader.begin())s.host.log(VISE_LOG_WARN,"Garage Lens Native: vehicle observer unavailable");
@@ -97,7 +123,12 @@ void VISE_CALL tick(void* ctx,double dt) noexcept try{
  auto& s=*(State*)ctx;
 
  auto now=GetTickCount64();
- if(!s.reader.owned&&s.pulse&&now-s.pulse>1250){s.pulse=0;reset(s);}
+ if(s.inPhone){
+   const bool heard=s.silence<1.25;
+   s.silence+=clamp(dt,0.,.1);
+   if(heard&&s.silence>=1.25)refresh(s); // hide only: the list stays valid until the script clears it
+   for(auto& m:screen::messages())s.host.log(VISE_LOG_INFO,"Garage Lens: "+m);
+ }else if(!s.reader.owned&&s.pulse&&now-s.pulse>1250){s.pulse=0;reset(s);}
  if(s.verbose()&&s.watchUntil&&now>=s.watchUntil){
    s.watchUntil=0;s.host.log(VISE_LOG_INFO,"Garage Lens Native: largest HUD gap in launch window "+to_string(s.maxGap.load())+" ms");
  }
@@ -117,20 +148,23 @@ void VISE_CALL tick(void* ctx,double dt) noexcept try{
    }
    choose(s);
  }else if(result==Reader::failed){
-   reset(s);
-   if(s.verbose())s.host.log(VISE_LOG_INFO,"Garage Lens Native: no complete garage list");
+   // Nothing at all was read: the app came back with the rows it already had.
+   const bool same=s.inPhone&&!s.reader.seen&&s.previous.ready();
+   const int row=s.row;reset(s);
+   if(same){s.reader.list=s.previous;s.row=row;choose(s);}
+   if(s.verbose())s.host.log(VISE_LOG_INFO,same?"Garage Lens Native: same garage list":"Garage Lens Native: no complete garage list");
  }
  s.delay-=dt;if(s.delay>0)return;s.delay=.08;
  if(!gameWindow())return;
  bool ctrl=(GetAsyncKeyState(VK_CONTROL)&0x8000)&&(GetAsyncKeyState(VK_SHIFT)&0x8000);
  bool l=ctrl&&(GetAsyncKeyState('L')&0x8000);
- if(l&&!s.prevL){s.enabled=!s.enabled.load();hide(s);tell(s,s.enabled?"Garage Lens   ON":"Garage Lens   OFF");}
+ if(l&&!s.prevL){s.enabled=!s.enabled.load();hide(s);refresh(s);tell(s,s.enabled?"Garage Lens   ON":"Garage Lens   OFF");}
  s.prevL=l;
 }catch(...){}
 void VISE_CALL hud(void* ctx,const vise_draw_api_v1* d) noexcept try{
  auto& s=*(State*)ctx;if(!d||d->size<offsetof(vise_draw_api_v1,measure_text)||!gameWindow())return;
  auto& ui=s.ui;
- if(!s.canvas||s.publicHud){
+ if(!s.inPhone&&(!s.canvas||s.publicHud)){
    if(publicCanvas(*d,ui))s.publicHud=true;
    else if(s.publicHud||!hasCanvas(ui)){
      if(!s.warnedHud)s.host.log(VISE_LOG_WARN,"Garage Lens: missing HUD canvas functions.");
@@ -150,7 +184,7 @@ void VISE_CALL hud(void* ctx,const vise_draw_api_v1* d) noexcept try{
    d->draw_rect(d->ctx,W*.31f,H*.083f,W*.38f,H*.05f,.04f,.09f,.13f,.94f,10);
    d->draw_text(d->ctx,W*.5f,H*.095f,vise::view(note),H/900.f,.43f,1.f,.85f,1.f,VISE_TEXT_ALIGN_CENTER);
  }
- if(!s.enabled||!p.active||!s.pulse||now-s.pulse>1250||!p.pixels||p.pixels->empty())return;
+ if(s.inPhone||!s.enabled||!p.active||!s.pulse||now-s.pulse>1250||!p.pixels||p.pixels->empty())return;
  if(!s.canvas)s.canvas=ui.create_canvas(ui.ctx,CW,CH);
  if(!s.canvas)return;
  if(s.uploaded!=p.revision){
@@ -195,6 +229,46 @@ void loop(State& s){
    p.active=true;
  }
 }
+// InPhone: keep the band for the selected row ready for the phone page.
+void phoneLoop(State& s){
+ const auto studio=loadStudio(s.folder);
+ struct Cached {const Car* car;int width;accordion::Picture picture;};
+ vector<Cached> cache;
+ auto picture=[&](const Car* car,int width)->const accordion::Picture&{
+  auto it=find_if(cache.begin(),cache.end(),[&](auto& c){return c.car==car&&c.width==width;});
+  if(it==cache.end()){
+   if(cache.size()>=24)cache.erase(cache.begin());
+   cache.push_back({car,width,fitted(plainPhoto(*car,s.folder/L"images",studio,s.portraits),width,s.brightness)});
+  }else rotate(it,it+1,cache.end());
+  return cache.back().picture;
+ };
+ unsigned sent=0;screen::View place;bool failed=false;
+ while(s.running){
+  Sleep(4);
+  if(!s.screenWanted){sent=0;continue;}
+  // The first use prepares Direct3D here, never on the game's own threads.
+  if(failed||!screen::install()){failed=true;continue;}
+  screen::show(true);
+  if(!s.screenWanted){screen::show(false);continue;}
+  const Car* car;unsigned choice;
+  {lock_guard l(s.guard);car=s.wanted;choice=s.choice;}
+  screen::View now;
+  if(!screen::view(now))continue;
+  const int width=accordion::cardWidth(now.row);
+  if(choice!=sent||now.row.x0!=place.row.x0||now.row.x1!=place.row.x1||!accordion::close(now.ground,place.ground)){
+   vector<uint32_t> px;
+   if(car)px=accordion::band(picture(car,width),now.row,now.ground);
+   if(car&&px.empty()&&choice!=sent)s.host.log(VISE_LOG_INFO,"Garage Lens: no photo for "+string(car->id));
+   screen::set(px.empty()?nullptr:make_shared<const vector<uint32_t>>(std::move(px)),choice);
+   if(s.verbose()&&car&&choice!=sent)s.host.log(VISE_LOG_INFO,"Garage Lens Native: picture "+string(car->id));
+   sent=choice;place=now;
+   continue;
+  }
+  const Car* next=nullptr;
+  {lock_guard l(s.guard);for(auto& c:s.prefetch)if(c){next=c;c=nullptr;break;}}
+  if(next)picture(next,width);
+ }
+}
 DWORD WINAPI threadMain(void* arg){
  auto& s=*(State*)arg;
  SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -202,7 +276,7 @@ DWORD WINAPI threadMain(void* arg){
  if(GdiplusStartup(&token,&start,nullptr)!=Ok)return 1;
 
  SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_BELOW_NORMAL);
- try{loop(s);}catch(...){s.host.log(VISE_LOG_WARN,"Garage Lens: preview worker stopped");}
+ try{s.inPhone?phoneLoop(s):loop(s);}catch(...){s.host.log(VISE_LOG_WARN,"Garage Lens: preview worker stopped");}
  GdiplusShutdown(token);return 0;
 }
 }
@@ -223,12 +297,14 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host,vise_plugin_info_v1* info) try{
  s->xPercent=setting(L"LeftPercent",15,0,95)*.01f;
  s->yPercent=setting(L"TopPercent",34,0,95)*.01f;
  s->widthPercent=setting(L"WidthPercent",21,13,32)*.01f;
+ s->inPhone=setting(L"InPhone",0,0,1)!=0;
+ s->brightness=setting(L"Brightness",90,40,100)*.01f;
  using BridgeFn=int(VISE_CALL*)(void*,uint32_t);
  auto dll=GetModuleHandleW(L"vise_core.dll");
  auto bind=dll?(BridgeFn)GetProcAddress(dll,"vise_core_get_ui_bridge"):nullptr;
  if(!bind||!bind(&s->ui,sizeof(s->ui))||!hasCanvas(s->ui)){
    s->ui={};
-   if(host->abi_minor<10){
+   if(!s->inPhone&&host->abi_minor<10){
      api.log(VISE_LOG_WARN,"Garage Lens: VISE HUD canvas unavailable. Check the VISE version and overlay setting.");
      return VISE_ERR_NOT_SUPPORTED;
    }
@@ -252,6 +328,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1*){
  s->running=false;detachPhone(*s);s->host.unregister_hud(s->hud);s->host.unregister_tick(s->tick);
  s->reader.stop();
  WaitForSingleObject(s->worker,INFINITE);CloseHandle(s->worker);
+ screen::uninstall();
  if(s->canvas&&s->ui.destroy_canvas)s->ui.destroy_canvas(s->ui.ctx,s->canvas);
  delete s;instance=nullptr;
 }
