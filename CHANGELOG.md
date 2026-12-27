@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added `InPhone=1`, off by default: the photo opens under the selected vehicle inside the phone's own screen, instead of on the fixed card.
+
 ## 0.6.0 beta · 22 December 2026
 
 - Refreshed all 193 standard portraits and 220 special editions with a neutral studio backdrop, softer lighting and a matte floor.
