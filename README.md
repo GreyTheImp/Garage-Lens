@@ -37,6 +37,7 @@ The native reader follows the phone selection through VISE. It uses the model an
 - **Offline gallery** · Open `plugins/GarageLens/Standouts.html` in your installation. The gallery includes 37 motorcycle editions. Availability varies by game build.
 - **Controls** · Press **Ctrl + Shift + L** to toggle previews. Set `LeftPercent`, `TopPercent` and `WidthPercent` under `[Preview]` in `plugins/GarageLens/GarageLens.ini` and restart to reposition the card.
 - **Photo in the phone** · Set `InPhone=1` under `[Preview]` and restart. The photo then opens under the selected vehicle, inside the phone's own screen, and slides from one row to the next. `Brightness` (40 to 100) sets how bright it is.
+- **Your own cars** · With `InPhone=1`, set `OwnCars=1` to see your own cars with their colors, parts and liveries. Photos are taken while you play, outdoors, when a car is registered or changed, and kept in `plugins/GarageLens/cars`. A row that cannot be matched to a car with certainty keeps its portrait. The capture is adapted from ViceGaragePics (MIT).
 - **Artwork** · The portraits are AI-generated from references. They don’t capture personal modifications or take photos of your own vehicle.
 
 - **Manufacturer marks** · 387 cards use 37 emblems. The other 25 branded cards show the manufacturer in text. The Voyager trailer has no confirmed make.

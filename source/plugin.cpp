@@ -11,6 +11,7 @@
 #include <memory>
 #include "reader.h"
 #include "standouts.h"
+#include "owned.h"
 #include "bridge.h"
 using namespace std;
 using Pixels=vector<uint32_t>;
@@ -18,6 +19,13 @@ using Pixels=vector<uint32_t>;
 #include "picture.h"
 #include "screen.h"
 namespace {
+// What a row shows in the phone: the photo of the player's own car, else the portrait of its model.
+struct Shown {
+ const Car* car=nullptr;fs::path own;
+ explicit operator bool()const{return car||!own.empty();}
+ bool operator==(const Shown&)const=default;
+ string name()const{return own.empty()?(car?car->id:"unknown"):own.filename().string();}
+};
 struct Display {
  shared_ptr<const Pixels> pixels;
  unsigned revision=0;
@@ -39,6 +47,9 @@ struct State {
  mutex guard;
  Display panel;
  array<const Car*,3> prefetch{};
+ // InPhone only, guarded.
+ Shown shown;array<Shown,3> soon{};
+ unsigned realTurn=0;bool ownCars=false; // photos of the player's own cars
  atomic<uint64_t> testUntil{0};
  bool verbose() const {auto end=testUntil.load();return debug||(end&&GetTickCount64()<end);}
  string note;DWORD64 noteUntil=0;
@@ -80,22 +91,34 @@ void refresh(State& s){
 const Car* preview(State& s,int row){
  return selectCard(s.reader.list,row,s.editionsOn,s.autoVenturas);
 }
+Shown inPhone(State& s,int row){
+ const auto& list=s.reader.list;
+ const auto page=s.ownCars?real::page():real::Page{};
+ row=carIndex(list,page,row);
+ Shown shown{preview(s,row),{}};
+ if(s.ownCars)shown.own=real::photo(ownCar(list,page,row));
+ return shown;
+}
 void choose(State& s){
- auto car=preview(s,s.row);
  if(s.inPhone){
+  auto car=inPhone(s,s.row);
   s.listed=s.row>=0&&s.reader.list.ready();
   {
    lock_guard l(s.guard);
-   if(s.wanted!=car||s.chosenRow!=s.row||!s.choice){s.wanted=car;s.chosenRow=s.row;screen::select(++s.choice);}
-   if(car)s.prefetch={preview(s,s.row+1),s.row>0?preview(s,s.row-1):nullptr,preview(s,s.row+2)};
+   if(s.shown!=car||s.chosenRow!=s.row||!s.choice){s.shown=car;s.chosenRow=s.row;screen::select(++s.choice);}
+   if(car)s.soon={inPhone(s,s.row+1),s.row>0?inPhone(s,s.row-1):Shown{},inPhone(s,s.row+2)};
   }
   refresh(s);
- }else if(s.wanted.exchange(car)!=car)hide(s);
+  if(s.verbose()&&car)s.host.log(VISE_LOG_INFO,"Garage Lens Native: row "+to_string(s.row)+" "+car.name());
+  return;
+ }
+ auto car=preview(s,s.row);
+ if(s.wanted.exchange(car)!=car)hide(s);
  if(s.verbose()&&car)s.host.log(VISE_LOG_INFO,"Garage Lens Native: row "+to_string(s.row)+" "+car->id);
 }
 void reset(State& s){
  s.reader.stop();s.reader.list={};s.row=-1;s.listed=false;refresh(s);
- lock_guard l(s.guard);s.wanted=nullptr;s.chosenRow=-1;s.panel.active=false;s.prefetch={};
+ lock_guard l(s.guard);s.wanted=nullptr;s.chosenRow=-1;s.panel.active=false;s.prefetch={};s.shown={};s.soon={};
 }
 void VISE_CALL phoneEvent(void* ctx,vise_str_view_t name,vise_str_view_t body) noexcept try{
  auto& s=*(State*)ctx;auto topic=vise::view(name);
@@ -138,7 +161,7 @@ void VISE_CALL tick(void* ctx,double dt) noexcept try{
  if(result==Reader::complete){
    s.pulse=GetTickCount64();
    const auto& list=s.reader.list;
-   {lock_guard l(s.guard);for(int i=0;i<3;i++)s.prefetch[i]=preview(s,i);}
+   {lock_guard l(s.guard);for(int i=0;i<3;i++)if(s.inPhone)s.soon[i]=inPhone(s,i);else s.prefetch[i]=preview(s,i);}
    if(s.verbose()){
     s.host.log(VISE_LOG_INFO,"Garage Lens Native: list size "+to_string(list.count));
     for(unsigned i=0;i<list.count;i++){
@@ -153,6 +176,11 @@ void VISE_CALL tick(void* ctx,double dt) noexcept try{
    const int row=s.row;reset(s);
    if(same){s.reader.list=s.previous;s.row=row;choose(s);}
    if(s.verbose())s.host.log(VISE_LOG_INFO,same?"Garage Lens Native: same garage list":"Garage Lens Native: no complete garage list");
+ }
+ // A photo taken meanwhile, or the cars of a page known a moment after its rows.
+ if(s.ownCars&&real::turn()!=s.realTurn){
+   s.realTurn=real::turn();
+   if(s.listed)choose(s);
  }
  s.delay-=dt;if(s.delay>0)return;s.delay=.08;
  if(!gameWindow())return;
@@ -232,13 +260,18 @@ void loop(State& s){
 // InPhone: keep the band for the selected row ready for the phone page.
 void phoneLoop(State& s){
  const auto studio=loadStudio(s.folder);
- struct Cached {const Car* car;int width;accordion::Picture picture;};
+ struct Cached {Shown shown;int width;accordion::Picture picture;};
  vector<Cached> cache;
- auto picture=[&](const Car* car,int width)->const accordion::Picture&{
-  auto it=find_if(cache.begin(),cache.end(),[&](auto& c){return c.car==car&&c.width==width;});
+ auto picture=[&](const Shown& shown,int width)->const accordion::Picture&{
+  auto it=find_if(cache.begin(),cache.end(),[&](auto& c){return c.shown==shown&&c.width==width;});
   if(it==cache.end()){
    if(cache.size()>=24)cache.erase(cache.begin());
-   cache.push_back({car,width,fitted(plainPhoto(*car,s.folder/L"images",studio,s.portraits),width,s.brightness)});
+   Photo photo;
+   if(!shown.own.empty())photo=loadImage(shown.own.parent_path(),shown.own.stem().string());
+   const bool own=bool(photo);
+   if(!photo&&shown.car)photo=plainPhoto(*shown.car,s.folder/L"images",studio,s.portraits);
+   // Photos of the player's cars are made for the phone; Brightness is for the portraits.
+   cache.push_back({shown,width,fitted(photo,width,own?1.f:s.brightness)});
   }else rotate(it,it+1,cache.end());
   return cache.back().picture;
  };
@@ -250,22 +283,22 @@ void phoneLoop(State& s){
   if(failed||!screen::install()){failed=true;continue;}
   screen::show(true);
   if(!s.screenWanted){screen::show(false);continue;}
-  const Car* car;unsigned choice;
-  {lock_guard l(s.guard);car=s.wanted;choice=s.choice;}
+  Shown car;unsigned choice;
+  {lock_guard l(s.guard);car=s.shown;choice=s.choice;}
   screen::View now;
   if(!screen::view(now))continue;
   const int width=accordion::cardWidth(now.row);
   if(choice!=sent||now.row.x0!=place.row.x0||now.row.x1!=place.row.x1||!accordion::close(now.ground,place.ground)){
    vector<uint32_t> px;
    if(car)px=accordion::band(picture(car,width),now.row,now.ground);
-   if(car&&px.empty()&&choice!=sent)s.host.log(VISE_LOG_INFO,"Garage Lens: no photo for "+string(car->id));
+   if(car&&px.empty()&&choice!=sent)s.host.log(VISE_LOG_INFO,"Garage Lens: no photo for "+car.name());
    screen::set(px.empty()?nullptr:make_shared<const vector<uint32_t>>(std::move(px)),choice);
-   if(s.verbose()&&car&&choice!=sent)s.host.log(VISE_LOG_INFO,"Garage Lens Native: picture "+string(car->id));
+   if(s.verbose()&&car&&choice!=sent)s.host.log(VISE_LOG_INFO,"Garage Lens Native: picture "+car.name());
    sent=choice;place=now;
    continue;
   }
-  const Car* next=nullptr;
-  {lock_guard l(s.guard);for(auto& c:s.prefetch)if(c){next=c;c=nullptr;break;}}
+  Shown next;
+  {lock_guard l(s.guard);for(auto& c:s.soon)if(c){next=c;c={};break;}}
   if(next)picture(next,width);
  }
 }
@@ -321,10 +354,16 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host,vise_plugin_info_v1* info) try{
  }
  s->worker=CreateThread(nullptr,0,threadMain,s.get(),0,nullptr);
  if(!s->worker){detachPhone(*s);api.unregister_hud(s->hud);api.unregister_tick(s->tick);return VISE_ERR_UNAVAILABLE;}
+ if(s->inPhone&&setting(L"OwnCars",0,0,1)){
+   const char* why=real::start(host,s->folder/L"cars");
+   s->ownCars=!why;
+   if(why)api.log(VISE_LOG_WARN,string("Garage Lens: no photos of your own cars: ")+why);
+ }
  instance=s.release();api.log(VISE_LOG_INFO,"Garage Lens 0.6.0 loaded on VISE ABI "+to_string(host->abi_major)+"."+to_string(host->abi_minor));return VISE_OK;
 }catch(...){return VISE_ERR_INTERNAL;}
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1*){
  auto* s=instance;if(!s)return;
+ if(s->ownCars)real::stop();
  s->running=false;detachPhone(*s);s->host.unregister_hud(s->hud);s->host.unregister_tick(s->tick);
  s->reader.stop();
  WaitForSingleObject(s->worker,INFINITE);CloseHandle(s->worker);

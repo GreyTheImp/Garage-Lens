@@ -3,6 +3,7 @@
 #include <windows.h>
 #include "vise.hpp"
 #include "phone.h"
+#include "real/real.h"
 #include <vise/near_hook.hpp>
 #include <mutex>
 #include <cstring>
@@ -40,6 +41,7 @@ inline void VISE_CALL observe(Call* call,void* context) {
      std::lock_guard guard(lock);
      if(active.load()==serial)capture.observe(query.hash,row.title,row.size);
    }
+   if(row.size)real::rowAdded(call->args[0],row.title);
    fn(call);return;
  }
  const uint64_t modelOrItem=call->args[0];

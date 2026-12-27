@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Added `InPhone=1`, off by default: the photo opens under the selected vehicle inside the phone's own screen, instead of on the fixed card.
+- Added `OwnCars=1`, off by default, for the phone view: photos of your own cars with their colors, parts and liveries, taken in the game when a car is registered or changed.
 
 ## 0.6.0 beta · 22 December 2026
 
