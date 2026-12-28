@@ -12,18 +12,43 @@ using System.Security.Cryptography;
 
 [assembly: AssemblyTitle("Garage Lens Setup")]
 [assembly: AssemblyProduct("Garage Lens")]
-[assembly: AssemblyVersion("0.6.0.0")]
-[assembly: AssemblyFileVersion("0.6.0.0")]
-[assembly: AssemblyInformationalVersion("0.6.0 beta")]
+[assembly: AssemblyVersion("0.6.1.0")]
+[assembly: AssemblyFileVersion("0.6.1.0")]
+[assembly: AssemblyInformationalVersion("0.6.1 beta")]
 
 internal static partial class Setup {
-    internal const string Version="0.6.0";
+    internal const string Version="0.6.1";
     internal const string ViseUrl="https://github.com/letilav0/VISE/releases/latest";
     internal const string MissingVise="VISE is incomplete or missing • ";
     internal const string UpgradeNeeded="Update VISE before installing Garage Lens. Version 0.5.0 or later is required.";
     const string Asi="plugins/GarageLens.asi",Dir="plugins/GarageLens/",Script="scripts/GarageLens.luau";
     static bool Setting(string n){return n==Dir+"GarageLens.ini";}
-    internal static bool Installed(string root){return File.Exists(Path.Combine(root,Asi));}
+    // Keep process detection on the runner. Ports that directly bootstrap
+    // VISE can keep their profiles, scripts and plugins in a separate tree.
+    internal static string ModRoot(string runner){
+        var roots=new List<string>();
+        if(File.Exists(Path.Combine(runner,"vise_core.dll")))roots.Add(runner);
+        foreach(var sub in new[]{"vise","script-host"}){
+            var dir=Safe(runner,sub);
+            if(File.Exists(Path.Combine(dir,"vise_core.dll")))roots.Add(dir);
+        }
+        if(roots.Count>1)throw new IOException("Multiple VISE hosts here. Check the active root in vise.log and use the manual ZIP.");
+        return roots.Count==1?roots[0]:runner;
+    }
+    static string Component(string root,string key){
+        var variants=new[]{key,key.Replace("/","/.disabled/"),key+".off",key+".disabled"};
+        var files=variants.Where(k=>File.Exists(Safe(root,k))).ToArray();
+        if(files.Length>1)throw new IOException("Multiple copies of "+key+". Resolve them in your mod manager first.");
+        return files.FirstOrDefault()??key;
+    }
+    internal static bool Disabled(string root){
+        root=ModRoot(root);
+        return Component(root,Asi)!=Asi||Component(root,Script)!=Script;
+    }
+    internal static bool Installed(string root){
+        root=ModRoot(root);
+        return File.Exists(Safe(root,Component(root,Asi)));
+    }
     internal static string Check(string root,bool uninstall){
         string ignored;
         return Check(root,uninstall,out ignored);
@@ -37,11 +62,23 @@ internal static partial class Setup {
              using(p){try{if(!String.Equals(p.MainModule.FileName,file,StringComparison.OrdinalIgnoreCase))continue;}catch{}
                 return "Close the game and runner, then refresh.";}
         if(uninstall)return null;
-        foreach(string f in new[]{"vise_core.dll","xinput1_4.dll","vise.ini","plugins/vise-luau.asi","profiles/1.0.2.1.json","profiles/natives.1.0.2.1.json"})
+        string runner=root;
+        root=ModRoot(runner);
+        bool integrated=root!=runner;
+        if(!integrated&&Directory.Exists(Path.Combine(root,"vise"))&&!File.Exists(Path.Combine(root,"vise_core.dll")))
+            return "Integrated VISE folder detected. Enable or repair it with your launcher.";
+        var dir=new DirectoryInfo(root);
+        if(!integrated&&dir.Name.Equals("native",StringComparison.OrdinalIgnoreCase)&&dir.Parent!=null&&
+           exe.StartsWith("tequila",StringComparison.OrdinalIgnoreCase)&&!File.Exists(Path.Combine(root,"vise_core.dll"))&&
+           File.Exists(Path.Combine(dir.Parent.FullName,"vise_core.dll")))
+            return "Tequila Native shares the main VISE host. Select the parent Tequila folder.";
+        foreach(string f in new[]{"vise_core.dll","xinput1_4.dll","vise.ini","plugins/vise-luau.asi","profiles/1.0.2.1.json","profiles/natives.1.0.2.1.json"}){
+            if(integrated&&f=="xinput1_4.dll")continue;
             if(!File.Exists(Path.Combine(root,f))){
-                if(Directory.Exists(Path.Combine(root,"script-host")))return "Integrated host detected. Do not install a second VISE.";
+                if(integrated||Directory.Exists(Path.Combine(root,"script-host")))return "Integrated VISE is incomplete. Enable Luau and repair the host in your launcher.";
                 return MissingVise+f;
             }
+        }
         try{
             hostVersion=CheckMetadata(key=>ReadLocal(root,key),File.Exists(Path.Combine(root,"vise-bundle.json")));
             if(hostVersion=="")hostVersion=LegacyVersion(HashFile(Safe(root,"vise_core.dll")));
@@ -52,6 +89,9 @@ internal static partial class Setup {
             if(value.StartsWith("["))inVise=Regex.IsMatch(value,@"(?i)^\[\s*vise\s*\]$");
             if(inVise&&Regex.IsMatch(value,@"(?i)^enable_overlay\s*="))
                 overlay=Regex.IsMatch(value,@"(?i)^enable_overlay\s*=\s*(true|1)$");
+            if(inVise&&Regex.IsMatch(value,@"(?i)^(plugins|scripts|profiles)_dir\s*=")&&
+                !Regex.IsMatch(value,@"(?i)^(plugins|scripts|profiles)_dir\s*=\s*""?(?:\.[\\/])?\1[\\/]?""?$"))
+                return "Custom VISE paths in vise.ini. Install the manual ZIP in the configured plugins and scripts folders.";
         }
         if(!overlay)
             return "Set enable_overlay = true in vise.ini, then refresh.";
@@ -75,6 +115,9 @@ internal static partial class Setup {
     internal static string Apply(string path,bool remove,Action<int> progress){
         var root=Path.GetFullPath(path).TrimEnd('\\');
         string err=Check(root,remove);if(err!=null)throw new IOException(err);
+        bool disabled=Disabled(root);
+        root=ModRoot(root);
+        string asi=Component(root,Asi),script=Component(root,Script);
         using(var zip=new ZipArchive(Resource("GarageLens.zip"),ZipArchiveMode.Read)){
             var entries=zip.Entries.Where(e=>e.Name!="").OrderBy(e=>e.FullName==Asi?1:0).ToArray();
             var names=new HashSet<string>(entries.Select(e=>e.FullName),StringComparer.OrdinalIgnoreCase);
@@ -90,6 +133,8 @@ internal static partial class Setup {
                 foreach(var entry in entries){
                     string key=entry.FullName;
                     if(key!=Asi&&key!=Script&&!key.StartsWith(Dir,StringComparison.Ordinal))throw new InvalidDataException(key);
+                    if(key==Asi)key=asi;
+                    if(key==Script)key=script;
                     string dst=Safe(root,key),old=Path.Combine(backup,key);
                     bool exists=File.Exists(dst);
                     progress(++number*100/entries.Length);
@@ -123,7 +168,7 @@ internal static partial class Setup {
                 while(undo.Count>0)try{undo.Pop()();}catch{restored=false;}
                 throw new IOException(ex.Message+"  "+(restored?"Changes reverted.":"Manual recovery • "+backup),ex);
             }
-            return (remove?"Files removed":"Installation verified")+" • "+changed+
+            return (remove?"Files removed":disabled?"Updated while disabled. Enable the ASI and Luau in your mod manager.":"Installation verified")+" • "+changed+
                 (backed>0?"   Backup • "+"GarageLens-Backups\\"+stamp:"")+
                 (remove&&kept>1?"   Modified files kept.":"");
         }

@@ -116,7 +116,9 @@ internal class Launcher:Form{
         try{
             string exe=Setup.BuildLabel(root);
             bool exists=Setup.Installed(root);
-            model.Text=(exe??"—")+"     /     "+(exists?"Garage Lens detected":"New installation");
+            var host=Setup.ModRoot(root);
+            string state=Setup.Disabled(root)?"Garage Lens disabled":exists?"Garage Lens detected":"New installation";
+            model.Text=(exe??"—")+(host==root?"":"  /  "+Path.GetFileName(host))+"     /     "+state;
             string hostVersion;
             var msg=Setup.Check(root,false,out hostVersion);
             model.ForeColor=msg==null?gold:pink;
@@ -167,7 +169,7 @@ internal class Launcher:Form{
             ShowList(found,"");
             if(found.Count==0){
                 model.Text="No supported Windows runner found";model.ForeColor=pink;
-                status.Text="Open your port once to finish setup, close it, then select its runtime .exe in bin or runtime. Game data alone cannot load Garage Lens.";
+                status.Text="Prepare your port first, close it, then choose the game runtime in bin, native or engine. Game data alone cannot load Garage Lens.";
             }}
         catch(Exception e){ShowList(new List<string>(),"");status.Text=e.Message;}
     }
@@ -222,7 +224,8 @@ internal class Launcher:Form{
     }
     async void Run(bool del){
         var root=Folder;
-        if(MessageBox.Show(this,(del?"Remove matching files and keep settings?":(Setup.Installed(root)?"Update or repair":"Install")+" Garage Lens "+Setup.Version+" beta in this folder?")+"\n\n"+root,Text,MessageBoxButtons.OKCancel,MessageBoxIcon.Question)!=DialogResult.OK)return;
+        if(MessageBox.Show(this,(del?"Remove matching files and keep settings?":(Setup.Installed(root)?"Update or repair":"Install")+" Garage Lens "+Setup.Version+" beta in this folder?")+"\n\n"+Setup.ModRoot(root)+
+           (!del&&Setup.Disabled(root)?"\n\nDisabled components will stay disabled. Enable both files in your mod manager to play.":""),Text,MessageBoxButtons.OKCancel,MessageBoxIcon.Question)!=DialogResult.OK)return;
         SetBusy(true);model.Text="Checking files…";status.Text=root;
         try{
             var result=await Task.Run(()=>Setup.Apply(root,del,n=>BeginInvoke(new Action(()=>bar.Value=n))));

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.1 beta · 29 December 2026
+
+- Fixed previews failing to start on Tequila Native and other Windows conversions with larger game images. The reader still checks VISE's 1.0.2.1 profile, timestamp, native IDs and four handler signatures.
+- Added a click-through fallback for the Signature card if the VISE 1.11 HUD canvas stops drawing. It follows the game window and hides when the phone closes or the game loses focus.
+- Setup distinguishes Tequila Classic and Native, handles shared and integrated VISE hosts, and updates disabled components in place. Added support for more launcher and native folders. See the [runner guide](docs/runners.md) for the PortRadar list and platform limits.
+- Updated the tested VISE bundle to 1.2.0. Verified upgrades from 0.5.0, 0.9.1, 0.9.7 and 1.1.0, along with backup, rollback and removal.
+- Tequila Native with VISE 1.2.0 identified 12 entries in-game and drew the Emerus, Baller ST-D and Elegy Venturas BLVD. The full automated route remains unverified. Both Tequila image types passed offline signature checks.
+
 ## 0.6.0 beta · 22 December 2026
 
 - Refreshed all 193 standard portraits and 220 special editions with a neutral studio backdrop, softer lighting and a matte floor.

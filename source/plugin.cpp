@@ -15,6 +15,7 @@
 using namespace std;
 using Pixels=vector<uint32_t>;
 #include "art.h"
+#include "window_card.h"
 namespace {
 struct Display {
  shared_ptr<const Pixels> pixels;
@@ -25,6 +26,9 @@ struct Display {
 struct State {
  vise::Host host; ViseUiDrawBridge ui{};
  bool publicHud=false, warnedHud=false;
+ bool allowWindow=false;
+ atomic<uint64_t> canvasTime{0};
+ atomic<unsigned> reported{0};
  vise_handle_t tick{},hud{},phoneEvents[6]{};
  Reader reader;
  atomic<uint64_t> frameTime{0},maxGap{0},watchUntil{0};
@@ -40,7 +44,7 @@ struct State {
  atomic<uint64_t> testUntil{0};
  bool verbose() const {auto end=testUntil.load();return debug||(end&&GetTickCount64()<end);}
  string note;DWORD64 noteUntil=0;
- uint32_t canvas=0,uploaded=0,reported=0;
+ uint32_t canvas=0,uploaded=0;
  bool autoVenturas=true;
  double delay=0;bool prevL=false;
  fs::path folder;
@@ -58,6 +62,10 @@ void tell(State& s,string msg){
 }
 void hide(State& s){
  lock_guard l(s.guard);s.panel.active=false;
+}
+void reportDraw(State& s,const Display& p){
+ if(p.car&&s.reported.exchange(p.revision)!=p.revision&&s.verbose())
+   s.host.log(VISE_LOG_INFO,"Garage Lens Native: drawn "+string(p.car->id));
 }
 
 const Car* preview(State& s,int row){
@@ -157,20 +165,40 @@ void VISE_CALL hud(void* ctx,const vise_draw_api_v1* d) noexcept try{
    if(!ui.update_canvas(ui.ctx,s.canvas,(uint8_t*)p.pixels->data(),p.pixels->size()*4,CW*4))return;
    s.uploaded=p.revision;
  }
- float width=min(H*.51f,W*s.widthPercent),height=width*CH/CW;
- float x=min(W*s.xPercent,W-width),y=min(H*s.yPercent,H-height);
- if(ui.draw_canvas(ui.ctx,s.canvas,x,y,width,height,1,1,1,1)&&p.car&&s.reported!=p.revision){
-   s.reported=p.revision;
-   if(s.verbose())s.host.log(VISE_LOG_INFO,"Garage Lens Native: drawn "+string(p.car->id));
+ auto box=cardBounds(W,H,s.xPercent,s.yPercent,s.widthPercent);
+ if(ui.draw_canvas(ui.ctx,s.canvas,box.x,box.y,box.w,box.h,1,1,1,1)){
+   s.canvasTime=GetTickCount64();
+   reportDraw(s,p);
  }
 }catch(...){}
 
+void updateWindow(State& s,WindowCard& card,uint64_t& since){
+ card.pump();
+ Display p;
+ {lock_guard l(s.guard);p=s.panel;}
+ auto game=gameWindow();
+ const auto pulse=s.pulse.load(),last=s.canvasTime.load(),now=GetTickCount64();
+ if(!s.enabled||!game||!pulse||now-pulse>1250||!p.active||!p.pixels||now-last<250){
+   since=0;card.hide();return;
+ }
+ if(!since)since=now;
+ if(now-since<200)return;
+ RECT r{};
+ if(!GetClientRect(game,&r)||!card.show(game,cardBounds(float(r.right),float(r.bottom),
+      s.xPercent,s.yPercent,s.widthPercent),*p.pixels,p.revision)){
+   card.hide();return;
+ }
+ reportDraw(s,p);
+}
 void loop(State& s){
  const auto studio=loadStudio(s.folder);
+ WindowCard card;
+ uint64_t since=0;
  struct Cached { const Car* car; shared_ptr<const Pixels> pixels; };
  vector<Cached> cache;
  while(s.running){
    Sleep(16);
+   if(s.allowWindow)updateWindow(s,card,since);
    const auto* car=s.wanted.load();
    if(!s.enabled)continue;
    bool warming=false;
@@ -208,11 +236,15 @@ DWORD WINAPI threadMain(void* arg){
 }
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* host,vise_plugin_info_v1* info) try{
  vise::Host api(host);if(api.check()!=VISE_OK||instance)return VISE_ERR_ABI_MISMATCH;
- if(vise::fill_info(info,"Garage Lens","0.6.0","Garage Lens contributors")!=VISE_OK)return VISE_ERR_INVALID_ARG;
+ if(vise::fill_info(info,"Garage Lens","0.6.1","Garage Lens contributors")!=VISE_OK)return VISE_ERR_INVALID_ARG;
  auto s=make_unique<State>();s->host=api;
  HMODULE self=nullptr;wchar_t file[2048]{};
  if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,(LPCWSTR)&threadMain,&self)||!GetModuleFileNameW(self,file,2048))return VISE_ERR_UNAVAILABLE;
  s->folder=fs::path(file).parent_path()/L"GarageLens";
+ auto ini=s->folder.parent_path().parent_path()/L"vise.ini";
+ wchar_t overlay[32]{};
+ GetPrivateProfileStringW(L"vise",L"enable_overlay",L"true",overlay,32,ini.c_str());
+ s->allowWindow=host->abi_minor>=11&&(!_wcsicmp(overlay,L"true")||!wcscmp(overlay,L"1"));
  auto cfg=s->folder/L"GarageLens.ini";
  auto setting=[&](const wchar_t* key,int d,int lo,int hi){return clamp(int(GetPrivateProfileIntW(L"Preview",key,d,cfg.c_str())),lo,hi);};
  s->portraits=setting(L"UsePortraits",1,0,1)!=0;
@@ -245,7 +277,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host,vise_plugin_info_v1* info) try{
  }
  s->worker=CreateThread(nullptr,0,threadMain,s.get(),0,nullptr);
  if(!s->worker){detachPhone(*s);api.unregister_hud(s->hud);api.unregister_tick(s->tick);return VISE_ERR_UNAVAILABLE;}
- instance=s.release();api.log(VISE_LOG_INFO,"Garage Lens 0.6.0 loaded on VISE ABI "+to_string(host->abi_major)+"."+to_string(host->abi_minor));return VISE_OK;
+ instance=s.release();api.log(VISE_LOG_INFO,"Garage Lens 0.6.1 loaded on VISE ABI "+to_string(host->abi_major)+"."+to_string(host->abi_minor));return VISE_OK;
 }catch(...){return VISE_ERR_INTERNAL;}
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1*){
  auto* s=instance;if(!s)return;
