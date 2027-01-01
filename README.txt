@@ -1,9 +1,14 @@
-Garage Lens 0.6.0 beta
+Garage Lens 0.6.2 beta
 Vehicle previews for Scooter Bros in GTA VI
 
 Windows 10 or 11 x64, .NET Framework 4.8 for setup. Single player only.
 Game profile 1.0.2.1 with VISE 0.5.0 or newer, Luau and the HUD enabled.
-Offline checks passed with VISE 0.9.7. In-game verification is pending.
+CNF 2.0 build ee424ca0e9 with VISE 1.2.6 passed installation and offline checks.
+Live Scooter Bros previews on CNF still need confirmation.
+Garage Lens 0.6.1 on Tequila Native with VISE 1.2.0 loaded 12 entries in-game and drew three
+verified previews. The full automated route did not finish. The Classic
+and Native images passed offline checks. See the guide for other builds.
+https://github.com/GreyTheImp/Garage-Lens/blob/v0.6.2/docs/runners.md
 Garage Lens 0.5.2 was tested in-game on LarpSandwich 0.1.6-beta with VISE 0.9.0.
 Garage Lens 0.5.1 was tested in-game on VODKA 0.7.6 with VISE 0.6.2.
 The mod checks the game image and handlers.
@@ -11,34 +16,44 @@ The mod checks the game image and handlers.
 Windows setup
 1. Close the game. Run Garage-Lens-Setup.exe.
 2. Select a detected port or drop its folder or launcher onto setup.
-   For LarpSandwich, check that the target is bin beside larp.exe.
+   For CNF 2.0 on Windows, select bin\cnf.exe. Use bin for a manual install.
+   Keep your current VISE host if it is up to date.
+   For Tequila Classic, select the main folder. If Native has its own
+   VISE, select native beside the main executable and update it separately.
+   If Native shares the main VISE host, install once in the main folder.
+   Use the root printed at the start of the current vise.log.
+   Setup recognizes the vise and script-host subfolders of integrated
+   hosts. Use your port to enable Luau and manage those hosts.
    If multiple runtimes appear, choose the one used by your launcher.
    KXR can use either bin or bin\OptiScalerRuntime. Only the selected
    folder is changed. Use Browse to select the runtime .exe directly.
 3. Choose Install VISE or Check VISE updates. Confirm the version and folder.
    Setup downloads the official stable Windows bundle, verifies SHA-256
    and checks compatibility. Upgrades preserve vise.ini and back up changes.
-   For incompatible releases, setup may offer VISE 0.9.7 without downgrading.
+   For incompatible releases, setup may offer VISE 1.2.6 without downgrading.
    Use the official VISE installer for partial or modified installations.
 4. Choose Install Garage Lens or Update / repair. Launch the game, open
    Scooter Bros and highlight a car or bike. Ctrl+Shift+L toggles the HUD.
+   Disabled files stay disabled. Enable GarageLens.asi and GarageLens.luau
+   in your mod manager if needed. If the VISE canvas stops drawing on ABI
+   1.11, the fallback uses a click-through window. Try borderless mode.
 
 Detection finds Windows runtime folders. Each port still needs a working
 Windows VISE host with Luau and HUD support. The ASI cannot run on native
 Linux or macOS builds. Use the port's instructions for integrated hosts.
 
 If setup fails
-Download Garage-Lens-0.6.0-manual.zip from the release page below.
+Download Garage-Lens-0.6.2-manual.zip from the release page below.
 Install it manually or ask an AI assistant with local file access to
 install it for you. Give it the manual ZIP and your runner folder.
 Ask it to confirm the destination and follow the steps below.
-https://github.com/GreyTheImp/Garage-Lens/releases/tag/v0.6.0
+https://github.com/GreyTheImp/Garage-Lens/releases/tag/v0.6.2
 
 Manual installation
 Install VISE with plugins\vise-luau.asi. The default configuration works.
 If you disabled the HUD, set enable_overlay = true under [vise] in vise.ini.
 Close the game and back up any previous mod.
-Merge plugins and scripts from the extracted ZIP into the runner folder.
+Merge plugins and scripts from the ZIP into the active VISE root.
 Keep your existing plugins\GarageLens\GarageLens.ini when upgrading.
 Always replace the ASI and the Luau script together. The ZIP is complete.
 Published releases: https://github.com/GreyTheImp/Garage-Lens/releases
@@ -127,6 +142,8 @@ Optional live integration test for the 12-car reference garage
 Load that save in free roam on foot with the phone closed and space to walk. Enable the HUD
 and VISE Luau script watching. Leave controls idle. From this folder run
 powershell.exe -NoProfile -File .\tests\Run-LiveTest.ps1 -GameDir "C:\Games\vodka"
+For a separate Tequila Native host use -GameDir "C:\Games\Tequila\native".
+If the runtime is elsewhere, pass its .exe path with -Runner.
 For LarpSandwich use -GameDir "C:\Games\LarpSandwich\bin". Add -NoWalk
 to skip the initial step when repeating the test.
 Return to the game within six seconds. The test walks forward for 0.55 s,

@@ -16,20 +16,28 @@ internal static partial class Setup {
     };
     static readonly string[] Extras={
         "ViceHook.dll","plugins/vise-menu.asi","plugins/vise-mnk.asi","plugins/vise-vfs.asi",
-        "plugins/vise-textures.asi","plugins/vise-console.asi","plugins/.disabled/vise-console.asi"
+        "plugins/vise-textures.asi","plugins/vise-console.asi","plugins/.disabled/vise-console.asi",
+        "plugins/vise_table_merge.dll"
     };
     internal static string ViseBlock(string root){
         var problem=Check(root,true);
         if(problem!=null)return problem;
-        if(Directory.Exists(Path.Combine(root,"script-host")))return "Integrated host detected. Do not install a second VISE.";
+        if(Integrated(root))return "Integrated host detected. Do not install a second VISE.";
         foreach(var key in new[]{"dinput8.dll","xinput1_4.dll.off",Tracker,".vise-manage-manifest.json","version.dll","dsound.dll","dxgi.dll"}.Concat(Parts).Concat(Extras)){
             string path=Safe(root,key);
             if(File.Exists(path)||Directory.Exists(path))return "Existing file • "+key+". Check the VISE installer before proceeding.";
         }
         return null;
     }
+    static bool Integrated(string root){
+        if(Directory.Exists(Path.Combine(root,"script-host"))||Directory.Exists(Path.Combine(root,"vise")))return true;
+        var dir=new DirectoryInfo(root);
+        return dir.Name.Equals("native",StringComparison.OrdinalIgnoreCase)&&dir.Parent!=null&&
+            File.Exists(Path.Combine(root,"tequila.exe"))&&!File.Exists(Path.Combine(root,"vise_core.dll"))&&
+            File.Exists(Path.Combine(dir.Parent.FullName,"vise_core.dll"));
+    }
     internal static bool CanUpgrade(string root,string number){
-        return Stable(number)&&!Directory.Exists(Path.Combine(root,"script-host"))&&
+        return Stable(number)&&!Integrated(root)&&
             !File.Exists(Path.Combine(root,".vise-manage-manifest.json"))&&!File.Exists(Path.Combine(root,"xinput1_4.dll.off"));
     }
     internal static Dictionary<string,byte[]> Unpack(Release release,byte[] data,bool previous=false){

@@ -10,8 +10,45 @@ static HWND fixtureWindow;
 static const char* vehicleIds[]={"baller8","banshee","emerus","dominatorclassic"};
 static const fs::path root=fs::absolute("plugins/GarageLens");
 
+// Optional local fixture. SEC_IMAGE_NO_EXECUTE maps the file at its virtual
+// addresses without running it, resolving imports or installing any hooks.
+static void checkImage(const wchar_t* path){
+ HANDLE file=CreateFileW(path,GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,0,nullptr);
+ assert(file!=INVALID_HANDLE_VALUE);
+ HANDLE mapping=CreateFileMappingW(file,nullptr,PAGE_READONLY|SEC_IMAGE_NO_EXECUTE,0,0,nullptr);
+ assert(mapping);
+ auto base=(const uint8_t*)MapViewOfFile(mapping,FILE_MAP_READ,0,0,0);
+ assert(base);
+ auto pe=(const IMAGE_NT_HEADERS64*)(base+((const IMAGE_DOS_HEADER*)base)->e_lfanew);
+ vise_target_image_info_v1 info{sizeof(info),pe->FileHeader.TimeDateStamp,
+   (uintptr_t)base,pe->OptionalHeader.SizeOfImage,vise::view("1.0.2.1")};
+ assert(garage::supportedImage(info));
+ for(auto& q:garage::queries)assert(garage::verify(base+q.rva,q));
+ printf("PASS | local read-only image | %llu bytes | 4 handler signatures\n",info.image_size);
+ UnmapViewOfFile(base);CloseHandle(mapping);CloseHandle(file);
+}
+static void checkProfiles(){
+ vise_target_image_info_v1 info{sizeof(info),0x6AF783D4u,0x140000000ull,184995840u,vise::view("1.0.2.1")};
+ assert(garage::supportedImage(info));
+ info.image_size--;assert(!garage::supportedImage(info));
+ info.image_size=185020416u;assert(garage::supportedImage(info));
+ info.image_size+=0x10000;assert(garage::supportedImage(info));
+ info.coff_timestamp++;assert(!garage::supportedImage(info));info.coff_timestamp--;
+ info.build=vise::view("1.0.3.0");assert(!garage::supportedImage(info));
+ info.build=vise::view("1.0.2.1");info.base_address=0;assert(!garage::supportedImage(info));
+ info.base_address=UINTPTR_MAX-5;assert(!garage::supportedImage(info));
+ for(auto& q:garage::queries){
+   uint8_t fixture[128]={0x56,0x48,0x83,0xec,0x20};
+   assert(!garage::verify(fixture,q));
+   memcpy(fixture+q.marker,&q.hash,8);
+   assert(garage::verify(fixture,q)==5);
+   fixture[0]=0;assert(!garage::verify(fixture,q));
+ }
+ puts("PASS | classic and extended native profiles, invalid targets and changed handlers");
+}
 struct HostCapture{
- unsigned creates{},uploads{},draws{};
+ unsigned creates{},uploads{},draws{},destroys{};
+ bool failUpdate=false,failDraw=false;
  float x{},y{},w{},h{};
  Pixels pixels;
  Photo frame(){
@@ -28,14 +65,16 @@ static vise_draw_api_v1 testHost(HostCapture& cap){
  draw.create_canvas=[](void* c,uint32_t w,uint32_t h)->uint32_t{assert(w==720&&h==432);++static_cast<HostCapture*>(c)->creates;return 5;};
  draw.update_canvas=[](void* c,uint32_t id,const uint8_t* p,size_t n,uint32_t stride)->int{
    assert(id==5&&stride==4*CW&&n==CW*CH*4);
-   auto& ctx=*static_cast<HostCapture*>(c);ctx.uploads++;ctx.pixels.resize(CW*CH);
+   auto& ctx=*static_cast<HostCapture*>(c);if(ctx.failUpdate)return 0;
+   ctx.uploads++;ctx.pixels.resize(CW*CH);
    memcpy(ctx.pixels.data(),p,n);return 1;
  };
  draw.draw_canvas=[](void* c,uint32_t id,float x,float y,float w,float h,float r,float g,float b,float a)->int{
    assert(id==5&&r==1&&g==1&&b==1&&a==1);
-   auto& ctx=*static_cast<HostCapture*>(c);ctx.draws++;ctx.x=x;ctx.y=y;ctx.w=w;ctx.h=h;return 1;
+   auto& ctx=*static_cast<HostCapture*>(c);if(ctx.failDraw)return 0;
+   ctx.draws++;ctx.x=x;ctx.y=y;ctx.w=w;ctx.h=h;return 1;
  };
- draw.destroy_canvas=[](void*,uint32_t id){assert(id==5);};
+ draw.destroy_canvas=[](void* c,uint32_t id){assert(id==5);++static_cast<HostCapture*>(c)->destroys;};
  return draw;
 }
 static void run(){
@@ -88,9 +127,35 @@ static void run(){
   printf("PASS %u %s -> %s, portrait loaded, RGBA exact, verified preview\n",n,id.c_str(),car->name);
  }
  s.running=false;assert(WaitForSingleObject(s.worker,4000)==WAIT_OBJECT_0);CloseHandle(s.worker);
+ {
+   WindowCard card;uint64_t since=0;
+   updateWindow(s,card,since);assert(!card.window);
+   s.canvasTime=0;since=GetTickCount64()-300;s.pulse=GetTickCount64();
+   updateWindow(s,card,since);assert(card.window&&IsWindowVisible(card.window));
+   assert(card.size.cx==403&&card.size.cy==242);
+   auto flags=GetWindowLongW(card.window,GWL_EXSTYLE);
+   assert((flags&WS_EX_TRANSPARENT)&&(flags&WS_EX_NOACTIVATE));
+   s.canvasTime=GetTickCount64();updateWindow(s,card,since);assert(!IsWindowVisible(card.window));
+   s.canvasTime=0;since=GetTickCount64()-300;updateWindow(s,card,since);
+   assert(IsWindowVisible(card.window));
+   s.pulse=0;updateWindow(s,card,since);assert(!IsWindowVisible(card.window));
+   puts("PASS | canvas timeout, click-through fallback, recovery and phone close");
+ }
+ assert(cap.draws==28&&cap.uploads==7);
+ // Hold the same selection while the VISE overlay disappears and recovers.
+ s.pulse=GetTickCount64();
+ cap.failDraw=true;hud(&s,&draw);assert(s.canvasFailedAt&&s.canvas&&cap.destroys==0);
+ cap.failDraw=false;hud(&s,&draw);assert(!s.canvasFailedAt&&cap.draws==29&&cap.uploads==7);
+ cap.failDraw=true;hud(&s,&draw);s.canvasFailedAt=GetTickCount64()-501;hud(&s,&draw);
+ assert(!s.canvas&&!s.uploaded&&cap.destroys==1);
+ cap.failDraw=false;cap.failUpdate=true;hud(&s,&draw);
+ assert(s.canvas&&!s.uploaded&&cap.draws==29);
+ s.canvasFailedAt=GetTickCount64()-501;hud(&s,&draw);assert(!s.canvas&&cap.destroys==2);
+ cap.failUpdate=false;hud(&s,&draw);
+ assert(s.canvas&&cap.creates==3&&cap.draws==30&&cap.uploads==8&&cap.pixels==*s.panel.pixels);
  phoneEvent(&s,vise::view("GLNative:hide"),vise::view(""));hud(&s,&draw);
- assert(cap.draws==28&&cap.uploads==7);draw.destroy_canvas(&cap,s.canvas);
- printf("PASS | offline HUD | 4 portraits | 7 selections | 28 draw calls | hide OK\n");
+ assert(cap.draws==30&&cap.uploads==8);draw.destroy_canvas(&cap,s.canvas);
+ puts("PASS | offline HUD | 4 portraits | 7 selections | transient and persistent canvas failures, recovery and hide");
 
  // Compose examples with the same native code as the preview worker.
  auto board=bitmap(1080,1008);
@@ -108,9 +173,11 @@ static void run(){
  }
  savePng(board.get(),"build/previews/studio.png");
 }
-int main(){
+int wmain(int argc,wchar_t** argv){
+ checkProfiles();
+ for(int i=1;i<argc;i++)checkImage(argv[i]);
  SetProcessDPIAware();
- fixtureWindow=CreateWindowExW(0,L"STATIC",L"Garage Lens test",WS_POPUP,0,0,1920,1080,nullptr,nullptr,GetModuleHandle(nullptr),nullptr);
+ fixtureWindow=CreateWindowExW(0,L"STATIC",L"Garage Lens test",WS_POPUP,-30000,-30000,1920,1080,nullptr,nullptr,GetModuleHandle(nullptr),nullptr);
  assert(fixtureWindow);
  GdiplusStartupInput arg;ULONG_PTR token{};if(GdiplusStartup(&token,&arg,nullptr)!=Ok)return 2;
  run();GdiplusShutdown(token);DestroyWindow(fixtureWindow);

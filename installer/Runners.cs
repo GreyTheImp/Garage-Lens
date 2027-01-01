@@ -10,33 +10,52 @@ internal static partial class Setup {
     // PortRadar display names can refer to front ends, plugins or entire packages.
     const RegexOptions NameOptions=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
     static readonly Regex Runner=new Regex(@"^(?:(?:larp|cnf-larp|vodka|gimzzy|gimmzy|scarlett|thanos|kittygasm|dilih|jaxe|sousa|mini(?:xs|vi)|darner|(?:re|n)?victory|oceandrive|vesper|flint-vi|pengvin|aura)[\w. -]*|"+
-        @"foxhound|nerr|harp|darp-core|kestrel(?:-next)?|vibox|ghostx(?:-engine)?|viking(?:-engine)?|legend(?:-fac)?|vice(?:-tay)?|xmem(?:-win)?|ditto|"+
+        @"cnf|foxhound|nerr|harp|darp-core|kestrel(?:-next)?|vibox|ghostx(?:-engine)?|viking(?:-engine)?|legend(?:-fac)?|vice(?:-tay)?|xmem(?:-win)?|ditto|"+
         @"clancy|ctavi|darlinglucia|fatality|justcity|kovak|leila|leonida|palmline|ravana|revive-runtime|sixmoon|vivid|xcl|whiskey|"+
         @"somerandomgame|delusionfix|wieszjak|yotikz|leonidalarpcity|vikit|vcrr|project[ -]?h4nn4h|jhx|j-?box|sas[ -]?larp|rodrion[ -]?vi|operation-native-larp|ryuki|cnf-inevitable|"+
-        @"sludgemu|dagorhir|kxr\d+-n\d+)\.exe\z",NameOptions);
+        @"(?:tequila|cointosser|lmb|fidelity-hustler|vibox|yotikz|vcrr|dagorhir|inevitable)(?:[_. -][\w. -]+)?|"+
+        @"beer|shiraz-game|bloody-game|shi8-(?:game|engine)|shadder-v\d+-engine|doomsday|vicious|sunset|anachronic|off-record|"+
+        @"jbox-native|winmac|gdk-run|sludgemu(?:-runtime|-cli)?|kxr\d+-n\d+)\.exe\z",NameOptions);
     static readonly Regex Ignore=new Regex(@"launcher|setup|install|stock|unins|updat|crash|reporter|helper|config|server|"+
-        @"^(?:game_|gta|kelvaroq|vc_redist|build-script-)|"+
+        @"^(?:game_|gta|kelvaroq|coroq|vc_redist|build-script-|shadermaker|packtool|tequila-native|darner-native|larp-(?:convert|baker|shader-baker|pack))|"+
+        @"^(?:larp-vega|larp-switch|nerr|visix|bloody|bloody-builder|shi8|shi8-native|hustleramd|vodka-native|jbox-native-make|shiraz-native(?:-start)?|probe|make-pack)\.exe\z|"+
         @"^(?:LarpSandwich|larp-frontier|larpgpufixer|dilih-stable|gim[mz]zylarp|golden[ -]?hour|darp|bandaid|KXR|Delusion|QuicksilverVI|"+
-        @"ignition|xsemu|revive|dxc|cargo|rustc|GarageLensCheck|Get_Images)\.exe\z",NameOptions);
+        @"ignition|xsemu|revive|dxc|cargo|rustc|cnf-mods|GarageLensCheck|Get_Images)\.exe\z",NameOptions);
     static readonly string[] Layouts={"","bin","bin/OptiScalerRuntime","engine","runtime","runtime/bin","larp/bin","vodka/bin",
         "minixs/bin","dilih/bin","jaxe/bin","sousa/bin","vesper","larp","vodka","LarpSandwich/bin","aura/engine",
         "build/bin","build/ninja-release/bin","dist/bin","release","fast","diag","dist","runner","runner/bin","x64/Release",
-        "app","app/bin","game","game/bin","translator","translator/bin"};
+        "app","app/bin","game","game/bin","translator","translator/bin",
+        "native","native/bin","bin/native","engine/native","runtime/native","runtime/bin/native","VisixHustler/native",
+        "amd","LARPSLOP","build/diag","build/release","build/tracy","Vega/Stable","Vega/Stable/bin","nomesh","nomesh/bin",
+        "files/bin","data/program","program"};
     static readonly string[] Targets={"target","runtime/target","translator/target","src/target"};
     static readonly string[] Profiles={"release","diag","debug","fast","dist"};
     static readonly string[] Containers={"sources","runners","ports","builds","versions","launcher/versions"};
     static readonly string[] Launchers={"AmericasLauncher","Ignition","VIctoryBogdy","XSEmu","VILauncher","ViceLauncher",
         "LarpLauncher","Larp-Launcher","MiniXSLauncher","MiniVI Launcher","MiniXS Launcher","MiniVILauncher","MiniXS-Launcher","MiniVI-Launcher",
-        "app.skuza.vodka","Programs/KXR","viking"};
+        "app.skuza.vodka","app.tequila.launcher","Programs/app.darner.launcher","Programs/KXR","viking","Bloody","warp-hustler"};
     static readonly Regex SkipFolder=new Regex(@"^\.|backup|rollback|^(_?cache|logs|plugins|profiles|scripts|mods|saves|shaders|node_modules)$",NameOptions);
 
     static bool RawGame(string dir){
         return File.Exists(Path.Combine(dir,"game_scarlett_master.exe"))||Directory.EnumerateFiles(dir,"*.rpf").Any();
     }
+    // A Windows filename in a Wine package may be an ARM64EC or x86 build.
+    // Only an AMD64 PE can host the ASI and the Windows VISE bundle.
+    static bool WindowsX64(string file){
+        try{
+            using(var input=new BinaryReader(File.Open(file,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))){
+                if(input.ReadUInt16()!=0x5A4D)return false;
+                input.BaseStream.Position=0x3C;
+                uint offset=input.ReadUInt32();
+                if(offset<64||offset>input.BaseStream.Length-6)return false;
+                input.BaseStream.Position=offset;
+                return input.ReadUInt32()==0x4550&&input.ReadUInt16()==0x8664;
+            }
+        }catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
+    }
     static bool Marked(string root){
         var dir=new DirectoryInfo(root);
         var parent=dir.Name.Equals("bin",StringComparison.OrdinalIgnoreCase)?dir.Parent:null;
-        if(RawGame(root)||(parent!=null&&RawGame(parent.FullName)))return false;
         // A complete host also identifies a renamed engine. Check() validates its
         // manifest, profile, Luau, and overlay before any mod files are written.
         if(File.Exists(Path.Combine(root,"vise_core.dll"))&&File.Exists(Path.Combine(root,"vise-bundle.json"))&&
@@ -52,10 +71,21 @@ internal static partial class Setup {
     }
     static string[] Candidates(string root){
         if(!Directory.Exists(root))return new string[0];
+        var dir=new DirectoryInfo(root);
+        if(RawGame(root)||(dir.Name.Equals("bin",StringComparison.OrdinalIgnoreCase)&&dir.Parent!=null&&RawGame(dir.Parent.FullName)))
+            return new string[0];
         var files=Directory.EnumerateFiles(root,"*.exe").Select(Path.GetFileName)
-            .Where(n=>n.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)&&!Ignore.IsMatch(n))
+            .Where(n=>n.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)&&!Ignore.IsMatch(n)&&WindowsX64(Path.Combine(root,n)))
             .OrderBy(n=>n.Length).ThenBy(n=>n,StringComparer.OrdinalIgnoreCase).ToArray();
-        var known=files.Where(n=>Runner.IsMatch(n)).ToArray();
+        // Some GUIs have the same name as the child they start. The AMD
+        // add-on's bin\hustler.exe is a converter, amd\hustler.exe is its host.
+        files=files.Where(n=>!(Regex.IsMatch(n,@"^(?:yotikz|vibox|larpslop|anachronic)\.exe$",NameOptions)&&
+            (File.Exists(Path.Combine(root,"bin",n))||File.Exists(Path.Combine(root,"bin/larp.exe"))||
+             File.Exists(Path.Combine(root,"larp.exe"))))).ToArray();
+        var known=files.Where(n=>Runner.IsMatch(n)||
+            (dir.Name.Equals("amd",StringComparison.OrdinalIgnoreCase)&&n.Equals("hustler.exe",StringComparison.OrdinalIgnoreCase))).ToArray();
+        if(known.Length>1&&known.Any(n=>n.Equals("sludgemu-runtime.exe",StringComparison.OrdinalIgnoreCase)))
+            return known.OrderByDescending(n=>n.Equals("sludgemu-runtime.exe",StringComparison.OrdinalIgnoreCase)).ToArray();
         if(known.Length>0)return known;
         // A generic port.exe or an unfamiliar name alone is insufficient.
         return files.Length==1&&Marked(root)?files:new string[0];
@@ -64,6 +94,11 @@ internal static partial class Setup {
     internal static string BuildLabel(string root){
         var exe=Executable(root);
         var dir=new DirectoryInfo(root);
+        bool native=dir.Name.Equals("native",StringComparison.OrdinalIgnoreCase);
+        if(String.Equals(exe,"cnf.exe",StringComparison.OrdinalIgnoreCase))return "CNF  /  "+exe;
+        if(exe!=null&&exe.StartsWith("tequila",StringComparison.OrdinalIgnoreCase))
+            return (native?"Tequila Native":"Tequila Classic")+"  /  "+exe;
+        if(native&&exe!=null)return "Native  /  "+exe;
         if(exe!=null&&Regex.IsMatch(exe,@"^kxr\d+-n\d+\.exe$",NameOptions))
             return (dir.Name.Equals("OptiScalerRuntime",StringComparison.OrdinalIgnoreCase)?"KXR · OptiScaler":"KXR")+"  /  "+exe;
         if(dir.Name.Equals("bin",StringComparison.OrdinalIgnoreCase)&&dir.Parent!=null&&
@@ -82,9 +117,11 @@ internal static partial class Setup {
         catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
     }
     static bool PlainSubfolder(string root,string sub){
-        if(!PlainDirectory(Path.Combine(root,sub)))return false;
-        int slash=sub.IndexOf('/');
-        return slash<0||PlainDirectory(Path.Combine(root,sub.Substring(0,slash)));
+        foreach(string part in sub.Split('/')){
+            root=Path.Combine(root,part);
+            if(!PlainDirectory(root))return false;
+        }
+        return true;
     }
     static IEnumerable<string> Children(string dir){
         try{
@@ -147,7 +184,7 @@ internal static partial class Setup {
         try{
             if(!File.Exists(Path.Combine(root,file)))return null;
             var data=Parse(ReadLocal(root,file));
-            if(key=="larpExe"){
+            if(key=="larpExe"||key=="darnerExe"){
                 object paths;
                 if(!data.TryGetValue("paths",out paths)||(data=paths as Json)==null)return null;
             }
@@ -169,9 +206,11 @@ internal static partial class Setup {
         if(custom!=null)yield return Path.Combine(custom,"target");
         custom=Preference(appData,"ViceLauncher/settings.json","WorkspaceRoot");
         if(custom!=null)yield return custom;
-        var vodka=Preference(appData,"app.skuza.vodka/launcher-config.json","larpExe");
-        if(vodka!=null&&File.Exists(vodka)&&Regex.IsMatch(Path.GetFileName(vodka),@"^vodka.*\.exe\z",NameOptions))
-            yield return Path.GetDirectoryName(vodka);
+        foreach(var folder in new[]{"app.skuza.vodka","app.tequila.launcher","app.darner.launcher","Programs/app.darner.launcher"}){
+            var exe=Preference(appData,folder+"/launcher-config.json",folder.Contains("darner")?"darnerExe":"larpExe");
+            if(exe!=null&&File.Exists(exe)&&Regex.IsMatch(Path.GetFileName(exe),@"^(?:vodka|tequila|darner).*\.exe\z",NameOptions))
+                yield return Path.GetDirectoryName(exe);
+        }
     }
     internal static List<string> Discover(){
         var dirs=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -179,6 +218,8 @@ internal static partial class Setup {
             dirs.UnionWith(LauncherLocations(Environment.GetFolderPath(folder)));
         string xsemu=LocalPath(Environment.GetEnvironmentVariable("XSEMU_RUNNERS_DIR"));
         if(xsemu!=null)dirs.Add(xsemu);
+        string warp=LocalPath(Environment.GetEnvironmentVariable("WARP_HOME"));
+        if(warp!=null)dirs.Add(warp);
         foreach(var drive in DriveInfo.GetDrives().Where(d=>d.DriveType==DriveType.Fixed&&d.IsReady))
             dirs.Add(Path.Combine(drive.RootDirectory.FullName,"Games"));
         var found=Find(AppDomain.CurrentDomain.BaseDirectory,false);

@@ -1,7 +1,8 @@
-# Opt-in VODKA or LARP / Garage Lens test. Never started by the production plugin.
+# Opt-in Garage Lens test. Never started by the production plugin.
 [CmdletBinding()]
 param(
     [string]$GameDir = 'C:\Games\vodka',
+    [string]$Runner,
     [string]$ReplayLog,
     [switch]$RequireDraw,
     [switch]$NoWalk
@@ -68,11 +69,19 @@ if ($ReplayLog) {
     return
 }
 $root=(Resolve-Path -LiteralPath $GameDir).Path
-$game=@(Get-Process -Name vodka,larp -ErrorAction SilentlyContinue | Where-Object { $_.Path -and (Split-Path -Parent $_.Path) -eq $root })
-if ($game.Count -ne 1) {throw "Expected one VODKA or LARP process in $root with the reference save loaded."}
+$game=if ($Runner) {
+    $target=(Resolve-Path -LiteralPath $Runner).Path
+    Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($target)) -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -eq $target }
+} else {
+    Get-Process -Name cnf,vodka,larp,tequila,beer,darner,jbox,jbox-native,shi8-game,shiraz-game -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -and (Split-Path -Parent $_.Path) -eq $root }
+}
+$game=@($game | Where-Object { $_ })
+if ($game.Count -ne 1) {throw "Expected one game process with the reference save loaded. Specify its path with -Runner and the VISE root with -GameDir."}
 $log=Join-Path $root 'vise.log'
-if (!(Select-String -LiteralPath $log -SimpleMatch 'Garage Lens 0.6.0 loaded' -Quiet) -or
-    !(Select-String -LiteralPath $log -SimpleMatch 'Garage Lens: native phone reader ready' -Quiet)) {throw "Garage Lens 0.6.0 is not ready."}
+if (!(Select-String -LiteralPath $log -SimpleMatch 'Garage Lens 0.6.2 loaded' -Quiet) -or
+    !(Select-String -LiteralPath $log -SimpleMatch 'Garage Lens: native phone reader ready' -Quiet)) {throw "Garage Lens 0.6.2 is not ready."}
 if (!(Select-String -LiteralPath (Join-Path $root 'vise.ini') -Pattern '^\s*enable_luau_watch\s*=\s*true\b' -Quiet)) {throw "This test requires VISE script watching."}
 $dest=Join-Path $root 'scripts\GarageLensLocalQA.luau'
 if (Test-Path -LiteralPath $dest) {throw "A local test is already installed. Leaving it untouched."}

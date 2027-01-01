@@ -69,10 +69,17 @@ inline void detach(){
  active.store(0);
  for(auto& q:queries)if(q.hook.installed())q.hook.uninstall();
 }
+// VISE matches the original profile before exposing the mapped image. Native
+// conversions can append sections (e.g. Tequila adds 0x6000 bytes). All four
+// original RVAs must still pass the name, hash and instruction checks below.
+inline bool supportedImage(const vise_target_image_info_v1& info) noexcept{
+ return vise::view(info.build)=="1.0.2.1"&&info.coff_timestamp==0x6AF783D4u&&
+        info.image_size>=184995840u&&info.image_size<=UINT32_MAX&&
+        info.base_address&&info.base_address<=UINTPTR_MAX-info.image_size;
+}
 inline bool attach(vise::Host host){
  vise_target_image_info_v1 info{};
- if(host.target_image(&info)!=VISE_OK||vise::view(info.build)!="1.0.2.1"||!info.base_address||
-    info.image_size!=184995840u||info.coff_timestamp!=0x6AF783D4u){
+ if(host.target_image(&info)!=VISE_OK||!supportedImage(info)){
     host.log(VISE_LOG_WARN,"Garage Lens: unsupported VISE target profile");return false;
  }
  auto base=reinterpret_cast<uint8_t*>(info.base_address);
@@ -102,6 +109,7 @@ inline bool attach(vise::Host host){
       detach();host.log(VISE_LOG_WARN,"Garage Lens: could not observe vehicle query "+error);return false;
    }
  }
+ host.log(VISE_LOG_INFO,"Garage Lens: verified four vehicle handlers, image size "+std::to_string(info.image_size));
  return true;
 }
 }

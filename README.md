@@ -1,30 +1,30 @@
 # Garage Lens
 
-**Vehicle previews for Scooter Bros in GTA VI** · Windows x64 · Game 1.0.2.1 · 0.6.0 beta
+**Vehicle previews for Scooter Bros in GTA VI** · Windows x64 · Game 1.0.2.1 · 0.6.2 beta
 
 Highlight a car or bike in Scooter Bros to see its portrait beside the phone. The card stays fixed on the HUD as you move the camera.
 
-**New in 0.6.0** · All 413 portraits now use a neutral studio. The Signature card displays the model, manufacturer, available model year and a champagne emblem when available. Setup and the offline gallery use the same design.
+**New in 0.6.2** · Setup recognizes CNF 2.0 on Windows and checks VISE 1.2.6. If the HUD loses its canvas, Garage Lens can restore the selected portrait without scrolling to another vehicle. [Find your build in the runner guide](docs/runners.md).
 
 ![Elegy Venturas BLVD highlighted in Scooter Bros with the 0.6.0 Signature card](docs/elegy-venturas-in-game.jpg)
 
 *The gameplay images on this page use existing captures with the vehicle card rendered by Garage Lens 0.6.0.*
 
-[Windows setup](https://github.com/GreyTheImp/Garage-Lens/releases/download/v0.6.0/Garage-Lens-Setup.exe) · [Manual ZIP](https://github.com/GreyTheImp/Garage-Lens/releases/download/v0.6.0/Garage-Lens-0.6.0-manual.zip) · [Release notes](https://github.com/GreyTheImp/Garage-Lens/releases/tag/v0.6.0)
+[Windows setup](https://github.com/GreyTheImp/Garage-Lens/releases/download/v0.6.2/Garage-Lens-Setup.exe) · [Manual ZIP](https://github.com/GreyTheImp/Garage-Lens/releases/download/v0.6.2/Garage-Lens-0.6.2-manual.zip) · [Release notes](https://github.com/GreyTheImp/Garage-Lens/releases/tag/v0.6.2)
 
 ## Install or update
 
 1. Close the game and run **Garage-Lens-Setup.exe** on Windows 10 or 11 x64 with .NET Framework 4.8.
-2. Select a detected runner, drop the port folder or its launcher onto the window, or use **Browse** to select the runtime executable. If several folders appear, choose the one your launcher uses. For LarpSandwich, check that the destination ends in `bin` beside `larp.exe`.
+2. Select a detected runner, drop the port folder or its launcher onto the window, or use **Browse** to select the runtime executable. If several folders appear, choose the one your launcher uses. For CNF 2.0, select `bin/cnf.exe`. For Tequila, select the main folder for Classic or a shared VISE host. Select `native` if it has its own host. If you use both hosts, update each one.
 3. Choose **Install VISE** for a new installation or **Check VISE updates** for an existing one. When a newer release is available, review the version and destination, then confirm **Update VISE**. You can keep a working version and install Garage Lens offline.
-4. Choose **Install Garage Lens** for a new installation or **Update / repair** to upgrade. Open Scooter Bros in-game and highlight a vehicle.
+4. Choose **Install Garage Lens** for a new installation or **Update / repair** to upgrade. If you disabled Garage Lens in your mod manager, enable both the ASI and the Luau script. Open Scooter Bros in-game and highlight a vehicle.
 
 ![Installer with the VISE prerequisites present](docs/installer.png)
 
-**If setup fails**, use the [manual ZIP](https://github.com/GreyTheImp/Garage-Lens/releases/download/v0.6.0/Garage-Lens-0.6.0-manual.zip) or ask an AI assistant with local file access to install it for you. The GitHub source archives require compilation.
+**If setup fails**, use the [manual ZIP](https://github.com/GreyTheImp/Garage-Lens/releases/download/v0.6.2/Garage-Lens-0.6.2-manual.zip) or ask an AI assistant with local file access to install it for you. The GitHub source archives require compilation.
 
 1. Close the game. Check that the active Windows runner has VISE with Luau and the HUD enabled. Follow the port's instructions if it includes its own loader.
-2. Back up your existing mod files and keep `plugins/GarageLens/GarageLens.ini`. Extract the manual ZIP and merge only `plugins` and `scripts` into the runner folder, preserving that INI. Update the ASI and Luau script together.
+2. Back up your existing mod files and keep `plugins/GarageLens/GarageLens.ini`. Extract the manual ZIP and merge only `plugins` and `scripts` into the active VISE root from `vise.log`, preserving that INI. Update the ASI and Luau script together.
 3. For AI-assisted installation, give the assistant the manual ZIP and your runner folder. Ask it to follow these steps, confirm the destination and verify both files before launching the game.
 
 ## How it works
@@ -45,27 +45,24 @@ The native reader follows the phone selection through VISE. It uses the model an
 
 ## Compatibility
 
-**Garage Lens 0.6.0** passed the offline VISE 0.9.7 SDK, game profile, HUD interface and Luau checks. The simulated HUD test covers 1080p, 1440p, 2160p and 3440 × 1440. In-game testing of this beta is pending.
+**CNF 2.0 with [VISE 1.2.6](https://github.com/letilav0/VISE/releases/tag/v1.2.6)** · Verified the installation on CNF build `ee424ca0e9` for Windows and checked the game profile, SDK interfaces, Luau script and HUD offline. The live phone view on CNF still needs confirmation. [CNF setup instructions](docs/runners.md#cnf-20-on-windows).
+
+**Tequila Native with [VISE 1.2.0](https://github.com/letilav0/VISE/releases/tag/v1.2.0)** · Garage Lens 0.6.1 loaded in-game on ABI 1.11. The reader identified 12 vehicles and the HUD drew the Emerus, Baller ST-D and Elegy Venturas BLVD. The automated run stopped before the full route finished. Classic and Native both passed the offline image and handler checks.
+
+**Offline tests** · Verified the VISE 1.2.6 SDK, profile, HUD interface and Luau host. Tested 230,000 simulated selections, the HUD at 1080p, 1440p, 2160p and 3440 × 1440, and the fallback display when the host stops drawing the card. Setup passed 687 checks across 109 folder layouts.
 
 **Garage Lens 0.5.2 on LarpSandwich 0.1.6-beta with VISE 0.9.0** passed two in-game runs with DLSS Frame Generation set to 3×. Each run verified all 23 selections in a 12-vehicle garage and 21 HUD updates. The two adjacent Emerus entries use the same portrait in both directions.
 
 The previous 0.5.2 build passed offline SDK and Luau tests on VISE 0.5.2, 0.6.0, 0.6.2, 0.7.0, 0.7.1, 0.8.0 and 0.9.0. Garage Lens 0.5.1 previously passed the in-game test on VODKA 0.7.6 with VISE 0.6.2.
 
-### Windows port detection
+### Windows ports and native builds
 
-Setup uses local files to locate Windows x64 runtimes. The detection rules draw on the [VISE Windows installer](https://github.com/letilav0/VISE/releases/tag/v0.9.7) and Windows projects listed by [PortRadar](https://portradar.net/). Setup works offline with an existing VISE installation.
+See the [runner guide](docs/runners.md) for Tequila and all 57 listings from [PortRadar](https://portradar.net/) on 29 December 2026. Setup can find runtime folders across Games libraries and supported launcher paths. A detected folder alone does not confirm gameplay compatibility.
 
-| Package | Look for |
-| --- | --- |
-| LarpSandwich, Larp More Better, Golden Hour, SAS, Sacirema | `bin\larp.exe` or `bin\larp-znver5.exe` |
-| Larp-Nerr, Vespera, VCRR | `runtime\bin\larp.exe`, `bin\vespera.exe` or `bin\vcrr.exe` |
-| [Darp](https://git.gtahub.st/Dankster/Darp), GhostX | `darp-core.exe` or `ghostx-engine.exe` |
-| [KXR](https://github.com/AGVibecoder/KXR/blob/main/build.ps1) | Choose the active runtime under `bin` or `bin\OptiScalerRuntime`. Each has its own files. |
-| VODKA, VIBox, J-Box, [sludgemu](https://github.com/chvabalo-interactive/sludgemu) | The folder containing `vodka.exe`, `vibox.exe`, `jbox.exe` or `sludgemu.exe` |
-
-**Refresh** checks Games folders on fixed drives, common launcher libraries and configured local paths for VODKA, AmericasLauncher, VILauncher, ViceLauncher and XSEmu. If your port lives elsewhere, drop its folder onto setup. A renamed runner needs a single eligible executable and supporting files such as a VISE installation or SDL3 with replacement shaders. If setup detects a conflicting loader, use the port's VISE instructions.
-
-These are installation targets. Each port must load Windows VISE with Luau and the HUD. The native reader checks the game image and handler signatures for **1.0.2.1**. Native Linux and macOS builds cannot load this Windows ASI.
+- Prepare the game with the port first. Select the generated runtime. Leave converters and shader tools alone.
+- For a built-in VISE host under `vise` or `script-host`, setup checks the port's own files and uses its plugin and script folders. Manage that copy of VISE in the launcher.
+- The mod requires a Windows x64 process with VISE, Luau, the HUD and game profile **1.0.2.1**. Native Linux, macOS and ARM64EC plugins are unavailable. Windows builds under Wine or Proton are untested.
+- If the VISE canvas stops drawing on ABI 1.11, a click-through Windows overlay can display the same card while the game has focus. Use borderless or windowed mode for this fallback. It hides when the canvas resumes or the phone closes.
 
 The plugin uses public HUD canvas functions when available and falls back to the earlier bridge on older hosts. It requires host ABI 1.5 or newer within ABI major 1, Luau and the HUD. A changed phone protocol or rendering behavior may still require a Garage Lens update.
 
@@ -80,7 +77,7 @@ Setup checks the [latest stable VISE release](https://github.com/letilav0/VISE/r
 
 A clean install adds the core, XInput proxy, Luau, profiles, licenses, metadata and default configuration. Updates download the old release too, verify the files being replaced and refresh existing supported VISE plugins. Setup preserves `vise.ini`, custom mods and disabled plugins. If you disabled the overlay, set `enable_overlay = true` under `[vise]` and click **Refresh**.
 
-If the latest release fails the profile or SDK compatibility checks, setup can offer the offline-tested 0.9.7 bundle with confirmation. It never downgrades VISE. A failed integrity check stops installation. Use the official installer for partial, modified or unrecognized installations. Avoid installing a second host on top of an integrated loader.
+If the latest release fails the profile or SDK compatibility checks, setup can offer the offline-tested 1.2.6 bundle with confirmation. It never downgrades VISE. A failed integrity check stops installation. Use the official installer for partial, modified or unrecognized installations. Avoid installing a second host on top of an integrated loader.
 
 **Uninstall** removes matching mod files and keeps changed files, settings and VISE. Replaced files are backed up in `GarageLens-Backups`. To revert, close the game and restore the ASI and script from the same earlier version. Check dependencies before removing VISE separately. The files installed by the optional VISE step are listed in [Vise.cs](installer/Vise.cs).
 
@@ -99,7 +96,9 @@ Use Visual Studio 2022 Build Tools with x64 C++20, the Windows SDK and .NET Fram
 .\installer\build.ps1 -Test
 ```
 
-The last command builds `build\Garage-Lens-Setup.exe` and tests setup in isolated folders. Integration tests download the latest Windows bundle, its SDK and the 0.5.0 and 0.9.1 bundles for upgrade tests. Omit `-Test` to build offline. [README.txt](README.txt) covers the optional image utility, in-game reference test and credits.
+The last command builds `build\Garage-Lens-Setup.exe` and tests setup in isolated folders. Integration tests download the latest Windows bundle, its SDK and the 0.5.0, 0.9.1, 0.9.7, 1.1.0 and 1.2.0 bundles for upgrade tests. Omit `-Test` to build offline. [README.txt](README.txt) covers the optional image utility, in-game reference test and credits.
+
+Optionally run `build\HudCheck.exe <original-game.exe> <native-game.exe>` locally to verify both sets of handler signatures. The checker maps each image read-only with execution disabled. Never include game files in a report.
 
 For VISE compatibility checks, extract the Windows bundle and matching developer SDK. Pass the directories containing `vise-bundle.json` and `bin` to `tests\Check-Vise.ps1 -Bundle <bundle> -Sdk <sdk>`. This checks the game profile, native names, host API and HUD API, then runs the Luau test with the official offline test host.
 

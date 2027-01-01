@@ -37,6 +37,8 @@ void checkSelection(){
  assert(vise_host_compatible(&host));
  host.abi_minor=10;
  assert(vise_host_compatible(&host));
+ host.abi_minor=11;
+ assert(vise_host_compatible(&host));
  host.size=sizeof(host)-1;
  assert(!vise_host_compatible(&host));
  GarageList g;
