@@ -6,7 +6,7 @@ With snapshots enabled, registered vehicles are identified by their individual i
 
 ## Compatibility
 
-- PengVIn 0.3.1 and 0.3.3, title build 1.0.2.1, VISE native host ABI 1.6 or later. Uses PengVIn's mod code and memory APIs and VISE's script bridge.
+- PengVIn 0.3.1 and 0.3.3, title build 1.0.2.1, PengVIn mod ABI 1.6 and VISE. Uses PengVIn's mod code and memory APIs and VISE's script bridge.
 - Homestead garages using native registration can appear in the existing Scooter Bros list. Homestead-only parking assignments outside that list need separate support for Homestead's own UI.
 - The snapshot cache is separate from story saves. Existing shared Vodka saves are read through the game's live inventory after the game loads them.
 - Uses the existing Garage Lens toggle (Ctrl+Shift+L by default).
