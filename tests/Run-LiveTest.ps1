@@ -74,14 +74,14 @@ $game=if ($Runner) {
     Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($target)) -ErrorAction SilentlyContinue |
         Where-Object { $_.Path -eq $target }
 } else {
-    Get-Process -Name vodka,larp,tequila,beer,darner,jbox,jbox-native,shi8-game,shiraz-game -ErrorAction SilentlyContinue |
+    Get-Process -Name cnf,vodka,larp,tequila,beer,darner,jbox,jbox-native,shi8-game,shiraz-game -ErrorAction SilentlyContinue |
         Where-Object { $_.Path -and (Split-Path -Parent $_.Path) -eq $root }
 }
 $game=@($game | Where-Object { $_ })
 if ($game.Count -ne 1) {throw "Expected one game process with the reference save loaded. Specify its path with -Runner and the VISE root with -GameDir."}
 $log=Join-Path $root 'vise.log'
-if (!(Select-String -LiteralPath $log -SimpleMatch 'Garage Lens 0.6.1 loaded' -Quiet) -or
-    !(Select-String -LiteralPath $log -SimpleMatch 'Garage Lens: native phone reader ready' -Quiet)) {throw "Garage Lens 0.6.1 is not ready."}
+if (!(Select-String -LiteralPath $log -SimpleMatch 'Garage Lens 0.6.2 loaded' -Quiet) -or
+    !(Select-String -LiteralPath $log -SimpleMatch 'Garage Lens: native phone reader ready' -Quiet)) {throw "Garage Lens 0.6.2 is not ready."}
 if (!(Select-String -LiteralPath (Join-Path $root 'vise.ini') -Pattern '^\s*enable_luau_watch\s*=\s*true\b' -Quiet)) {throw "This test requires VISE script watching."}
 $dest=Join-Path $root 'scripts\GarageLensLocalQA.luau'
 if (Test-Path -LiteralPath $dest) {throw "A local test is already installed. Leaving it untouched."}
