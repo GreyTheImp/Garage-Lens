@@ -26,7 +26,6 @@ struct Display {
     unsigned revision = 0;
     const Car* car = nullptr;
     bool active = false;
-    bool hasPhoto = false;
 };
 
 struct State {
@@ -55,6 +54,7 @@ struct State {
     bool autoVenturas = true;
     vector<fs::path> assetRoots;
     atomic<bool> portraits{true};
+    bool automaticSnapshots = false;
     bool debug = false;
     float xPercent = 0.15f, yPercent = 0.345f, widthPercent = 0.211f;
 };
@@ -124,12 +124,12 @@ const Car* preview(State& s, int row) {
 }
 
 void choose(State& s) {
-    s.reader.refreshPageKeys();
+    if (s.automaticSnapshots) s.reader.refreshPageKeys();
     auto car = preview(s, s.row);
     const auto& list=s.reader.list;
-    auto key=s.row>=0?list.snapshotKey(unsigned(s.row)):0;
+    auto key=s.automaticSnapshots && s.row>=0?list.snapshotKey(unsigned(s.row)):0;
     const auto model=s.row>=0 && unsigned(s.row)<list.count?list.ids[s.row]:0;
-    if(model && !snapshots_key_matches(key,model)) key=snapshots_resolve_key(model,list.itemAt(unsigned(s.row)));
+    if(s.automaticSnapshots && model && !snapshots_key_matches(key,model)) key=snapshots_resolve_key(model,list.itemAt(unsigned(s.row)));
     const auto old=s.wanted.exchange(car);
     const auto oldKey=s.wantedKey.exchange(key);
     const auto oldModel=s.wantedModel.exchange(model);
@@ -212,7 +212,7 @@ void VISE_CALL tick(void* ctx, double) noexcept try {
             }
         }
         choose(s);
-    } else if (!s.reader.owned && s.reader.refreshPageKeys()) {
+    } else if (s.automaticSnapshots && !s.reader.owned && s.reader.refreshPageKeys()) {
         choose(s);
     } else if (result == Reader::failed) {
         reset(s);
@@ -232,25 +232,25 @@ void workerLoop(State* s) {
         const auto key=s->wantedKey.load();
         const auto model=s->wantedModel.load();
         if(!s->enabled || !car) continue;
-        const auto revision=snapshots_revision();
+        const auto revision = s->automaticSnapshots ? snapshots_revision() : 0;
         {
             lock_guard l(s->guard);
             if(s->panel.active && lastCar==car && lastKey==key && lastModel==model && lastRevision==revision) continue;
         }
-        auto pixels=s->portraits?snapshots_lookup(key,model):nullptr;
-        // Leave the vehicle area empty until the exact car has a verified snapshot.
+        auto pixels = s->automaticSnapshots ? snapshots_lookup(key, model) : nullptr;
         Photo photo;
         if(pixels && pixels->size()==size_t(kSnapshotWidth)*kSnapshotHeight) {
             photo=make_shared<Image>(kSnapshotWidth,kSnapshotHeight);photo->px=*pixels;
         } else if(pixels && pixels->size()==size_t(kLegacySnapshotWidth)*kLegacySnapshotHeight) {
             photo=make_shared<Image>(kLegacySnapshotWidth,kLegacySnapshotHeight);photo->px=*pixels;
         }
-        auto pic=Signature::render(*car,photo,studio,false);
+        auto pic = photo ? Signature::render(*car, photo, studio, false)
+                         : vehicleCard(*car, s->assetRoots, studio, s->portraits);
         auto display=make_shared<Pixels>(std::move(pic->px));
         lock_guard l(s->guard);
         if(s->wanted!=car || s->wantedKey!=key || s->wantedModel!=model || !s->enabled) continue;
-        s->panel.car=car;s->panel.pixels=std::move(display);s->panel.active=true;s->panel.hasPhoto=bool(photo);++s->panel.revision;
-        if(s->verbose()) s->host.log(VISE_LOG_INFO,"Garage Lens Native: preview "+string(car->id)+" key "+to_string(key)+" snapshot="+(photo?"ready":"pending"));
+        s->panel.car=car;s->panel.pixels=std::move(display);s->panel.active=true;++s->panel.revision;
+        if(s->verbose()) s->host.log(VISE_LOG_INFO,"Garage Lens Native: preview "+string(car->id)+" key "+to_string(key)+" art="+(photo?"snapshot":"catalog"));
         lastCar=car;lastKey=key;lastModel=model;lastRevision=revision;
     }
 }
@@ -274,7 +274,7 @@ void garage_lens_toggle_enabled() {
     if (!instance) return;
     const bool next = !instance->enabled.load();
     instance->enabled.store(next);
-    snapshots_enabled(next && instance->portraits);
+    if (instance->automaticSnapshots) snapshots_enabled(next);
     hide(*instance);
     tell(*instance, next ? "Garage Lens   ON" : "Garage Lens   OFF");
 }
@@ -291,7 +291,6 @@ void garage_lens_set_config(bool portraits, bool standouts, bool auto_venturas,
     g_pending_cfg.widthPct = clamp(width_pct, 13, 32);
     if (instance) {
         instance->portraits = g_pending_cfg.portraits;
-        snapshots_enabled(instance->enabled && instance->portraits);
         hide(*instance);
         instance->editionsOn = g_pending_cfg.portraits && g_pending_cfg.standouts;
         instance->autoVenturas = g_pending_cfg.autoVenturas;
@@ -349,11 +348,6 @@ void garage_lens_draw_overlay(const pengvin_overlay_t* surface) {
     const float x = min(W * s->xPercent, W - width);
     const float y = min(H * s->yPercent, H - height);
     const bool drawn=surface->canvas_draw(surface->ctx,s->canvas,x,y,width,height,1.f,1.f,1.f,1.f);
-    if(drawn && !p.hasPhoto && s->portraits && surface->text) {
-        constexpr char msg[]="Snapshot pending";
-        pengvin_utf8_t label{reinterpret_cast<const uint8_t*>(msg),sizeof(msg)-1};
-        surface->text(surface->ctx,x+width*.5f,y+height*.35f,label,H/900.f,.8f,.8f,.8f,1.f,1);
-    }
     if (drawn &&
         p.car && s->reported != p.revision) {
         s->reported = p.revision;
@@ -391,6 +385,7 @@ vise_status_t VISE_CALL garage_lens_vise_plugin_init(const vise_host_api_v1* hos
     auto setting = [&](const char* key, int d, int lo, int hi) {
         return clamp(cfg.empty() ? d : readIniInt(cfg, "Preview", key, d), lo, hi);
     };
+    s->automaticSnapshots = setting("AutomaticSnapshots", 0, 0, 1) != 0;
     s->portraits = setting("UsePortraits", 1, 0, 1) != 0;
     s->editionsOn = s->portraits && setting("Standouts", 1, 0, 1) != 0;
     s->debug = setting("NativeDebug", 0, 0, 1) != 0;
@@ -410,7 +405,7 @@ vise_status_t VISE_CALL garage_lens_vise_plugin_init(const vise_host_api_v1* hos
         }
     }
 
-    if (!s->reader.bind(api))
+    if (!s->reader.bind(api, s->automaticSnapshots))
         return VISE_ERR_NOT_SUPPORTED;
     if (api.register_tick(tick, s.get(), &s->tick) != VISE_OK)
         return VISE_ERR_UNAVAILABLE;
@@ -425,11 +420,12 @@ vise_status_t VISE_CALL garage_lens_vise_plugin_init(const vise_host_api_v1* hos
         }
     }
 
-    if (!snapshots_start(host,g_data_dir.c_str())) {
-        detachPhone(*s);(void)api.unregister_tick(s->tick);s->reader.stop();
-        return VISE_ERR_UNAVAILABLE;
+    if (s->automaticSnapshots && !snapshots_start(host, g_data_dir.c_str())) {
+        api.log(VISE_LOG_WARN, "Garage Lens: capture unavailable, using Studio portraits");
+        s->automaticSnapshots = false;
     }
-    snapshots_enabled(s->portraits);
+    if (s->automaticSnapshots) snapshots_enabled(true);
+    else api.log(VISE_LOG_INFO, "Garage Lens: catalog mode, automatic snapshots off");
     s->worker = thread(workerLoop, s.get());
     {
         lock_guard lg(g_instance_mtx);
@@ -455,7 +451,7 @@ void VISE_CALL garage_lens_vise_plugin_shutdown(const vise_host_api_v1*) {
     (void)s->host.unregister_tick(s->tick);
     s->reader.stop();
     if (s->worker.joinable()) s->worker.join();
-    snapshots_stop();
+    if (s->automaticSnapshots) snapshots_stop();
     delete s;
 }
 

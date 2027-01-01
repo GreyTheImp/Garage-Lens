@@ -1,5 +1,3 @@
-# Garage Lens Snapshots for PengVIn
+# Garage Lens for PengVIn
 
-Native Linux fork of Garage Lens, using ViceGaragePics' underground photography studio and a PengVIn-specific texture-to-buffer readback. The mod creates individual photos of registered vehicles without switching the player camera. See [the mod README](garage-lens/README.md) for compatibility, attribution and build details.
-
-The repository contains source code. Test saves, logs, images and build output are excluded from version control.
+The native Linux port uses Studio portraits by default. [Build and install the mod](garage-lens/README.md) to use the standard card or opt into background snapshots of your registered cars.

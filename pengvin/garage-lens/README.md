@@ -1,17 +1,19 @@
 # Garage Lens Snapshots
 
-A native Linux fork of Garage Lens for PengVIn. Registered vehicles are identified by their individual inventory keys, with a fingerprint of their recorded appearance. The overlay displays a photograph of the corresponding recorded vehicle; the image cache is stored under the mod's persistent data directory. Photos are regenerated when the appearance fingerprint changes. Vehicle snapshots are captured at 528 × 312 pixels (50% more per dimension) for the 720 × 432 preview card. Existing 352 × 208 snapshots remain visible until the background capture refreshes them at the new resolution.
+The default card uses Studio portraits and edition artwork. Set `AutomaticSnapshots=1` under `[Preview]` in `GarageLens.ini` and restart the game to opt into background photography. Missing keys default to off, including on upgrade. The standard card stays visible until a matching snapshot is ready.
+
+With snapshots enabled, registered vehicles are identified by their individual inventory keys, with a fingerprint of their recorded appearance. The overlay displays a photograph of the corresponding recorded vehicle; the image cache is stored under the mod's persistent data directory. Photos are regenerated when the appearance fingerprint changes. Vehicle snapshots are captured at 528 × 312 pixels (50% more per dimension) for the 720 × 432 preview card. Existing 352 × 208 snapshots remain visible until the background capture refreshes them at the new resolution.
 
 ## Compatibility
 
-- PengVIn 0.3.1, title build 1.0.2.1, VISE native host ABI 1.6 or later. Uses PengVIn's mod code and memory APIs and VISE's script bridge.
+- PengVIn 0.3.1 and 0.3.3, title build 1.0.2.1, VISE native host ABI 1.6 or later. Uses PengVIn's mod code and memory APIs and VISE's script bridge.
 - Homestead garages using native registration can appear in the existing Scooter Bros list. Homestead-only parking assignments outside that list need separate support for Homestead's own UI.
 - The snapshot cache is separate from story saves. Existing shared Vodka saves are read through the game's live inventory after the game loads them.
-- Uses the existing Garage Lens toggle (Ctrl+Shift+L by default). A car with an unavailable photo has its model information displayed without a fabricated vehicle portrait.
+- Uses the existing Garage Lens toggle (Ctrl+Shift+L by default).
 
 ## Installation
 
-Use the PengVIn mod browser when the update is available, or build locally. For a manual install, copy `libgarage_lens.so`, `mod.toml`, `GarageLens.ini`, and the `scripts` directory into the `garage-lens` mod directory. Copy `badges.png` and `studio.png` from the official Garage Lens 0.6.0 manual release (`plugins/GarageLens/`). Enable VISE and Garage Lens in the launcher. Keep existing preview settings and persistent mod data when upgrading.
+Copy `target/release/libgarage_lens.so`, `mod.toml`, `GarageLens.ini` and `scripts/` into the PengVIn `mods/garage-lens/` directory. From [the upstream artwork directory](../../plugins/GarageLens), copy `portraits/`, `standouts/`, `badges.png`, `studio.png` and `NOTICE.txt` alongside the library. Enable VISE and Garage Lens. An INI in the persistent Garage Lens data folder takes precedence over the mod folder. The launcher portrait preference controls Studio artwork independently of background capture.
 
 ## Build
 

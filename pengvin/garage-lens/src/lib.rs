@@ -304,8 +304,8 @@ impl NativeMod for GarageLensMod {
         let mut snap = LensConfig::default();
         if let Some(id) = cfg.register_bool(
             "use_portraits",
-            "Enable vehicle snapshots",
-            "Automatically captures the registered vehicle in-game.",
+            "Use Studio portraits",
+            "Prefer Studio artwork for the vehicle card. AutomaticSnapshots is a separate INI option.",
             snap.portraits,
             Some(on_portraits_change),
             user,

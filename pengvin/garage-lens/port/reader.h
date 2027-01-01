@@ -206,7 +206,7 @@ inline void detach() {
     g_hook_host = vise::Host(nullptr);
 }
 
-inline bool attach(vise::Host host) {
+inline bool attach(vise::Host host, bool observeRows) {
     vise_target_image_info_v1 info{};
     if (host.target_image(&info) != VISE_OK || vise::view(info.build) != "1.0.2.1" || !info.base_address ||
         info.image_size != 184995840u || info.coff_timestamp != 0x6AF783D4u) {
@@ -247,6 +247,7 @@ inline bool attach(vise::Host host) {
             return false;
         }
     }
+    if (!observeRows) return true;
     std::array<uint8_t,9> rowBytes{};
     if(!safe_read(base+rowAddedRva,rowBytes.data(),rowBytes.size())) {detach();return false;}
     uint64_t checksum=0xCBF29CE484222325ull;
@@ -270,7 +271,7 @@ struct Reader {
     unsigned samples = 0;
     GarageList list;
 
-    bool bind(vise::Host host) { return attached = garage::attach(host); }
+    bool bind(vise::Host host, bool observeRows) { return attached = garage::attach(host, observeRows); }
     ~Reader() {
         if (attached) {
             stop();
