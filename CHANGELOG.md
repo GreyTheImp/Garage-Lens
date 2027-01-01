@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.2 beta · 1 January 2027
+
+- Setup recognizes `bin/cnf.exe` in CNF 2.0, including when you drop the package folder or `cnf-mods.exe` onto setup. It identifies disabled Luau installations and preserves disabled Garage Lens components.
+- Updated the verified VISE fallback to 1.2.6. Setup can refresh the official table merge library when already installed. Tested upgrades from 0.5.0, 0.9.1, 0.9.7, 1.1.0 and 1.2.0.
+- The HUD can rebuild a canvas after persistent upload or draw failures without changing the selected vehicle. The card beside the phone remains the default. All 413 Studio portraits are included.
+- Verified installation, the 1.0.2.1 profile, the Luau script and offline HUD behavior with the CNF 2.0 layout and Windows VISE 1.2.6. Live Scooter Bros previews on CNF still need confirmation.
+
 ## 0.6.1 beta · 29 December 2026
 
 - Fixed previews failing to start on Tequila Native and other Windows conversions with larger game images. The reader still checks VISE's 1.0.2.1 profile, timestamp, native IDs and four handler signatures.

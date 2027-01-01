@@ -1,12 +1,14 @@
-Garage Lens 0.6.1 beta
+Garage Lens 0.6.2 beta
 Vehicle previews for Scooter Bros in GTA VI
 
 Windows 10 or 11 x64, .NET Framework 4.8 for setup. Single player only.
 Game profile 1.0.2.1 with VISE 0.5.0 or newer, Luau and the HUD enabled.
-Tequila Native with VISE 1.2.0 loaded 12 entries in-game and drew three
+CNF 2.0 build ee424ca0e9 with VISE 1.2.6 passed installation and offline checks.
+Live Scooter Bros previews on CNF still need confirmation.
+Garage Lens 0.6.1 on Tequila Native with VISE 1.2.0 loaded 12 entries in-game and drew three
 verified previews. The full automated route did not finish. The Classic
 and Native images passed offline checks. See the guide for other builds.
-https://github.com/GreyTheImp/Garage-Lens/blob/v0.6.1/docs/runners.md
+https://github.com/GreyTheImp/Garage-Lens/blob/v0.6.2/docs/runners.md
 Garage Lens 0.5.2 was tested in-game on LarpSandwich 0.1.6-beta with VISE 0.9.0.
 Garage Lens 0.5.1 was tested in-game on VODKA 0.7.6 with VISE 0.6.2.
 The mod checks the game image and handlers.
@@ -14,6 +16,8 @@ The mod checks the game image and handlers.
 Windows setup
 1. Close the game. Run Garage-Lens-Setup.exe.
 2. Select a detected port or drop its folder or launcher onto setup.
+   For CNF 2.0 on Windows, select bin\cnf.exe. Use bin for a manual install.
+   Keep your current VISE host if it is up to date.
    For Tequila Classic, select the main folder. If Native has its own
    VISE, select native beside the main executable and update it separately.
    If Native shares the main VISE host, install once in the main folder.
@@ -26,7 +30,7 @@ Windows setup
 3. Choose Install VISE or Check VISE updates. Confirm the version and folder.
    Setup downloads the official stable Windows bundle, verifies SHA-256
    and checks compatibility. Upgrades preserve vise.ini and back up changes.
-   For incompatible releases, setup may offer VISE 1.2.0 without downgrading.
+   For incompatible releases, setup may offer VISE 1.2.6 without downgrading.
    Use the official VISE installer for partial or modified installations.
 4. Choose Install Garage Lens or Update / repair. Launch the game, open
    Scooter Bros and highlight a car or bike. Ctrl+Shift+L toggles the HUD.
@@ -39,11 +43,11 @@ Windows VISE host with Luau and HUD support. The ASI cannot run on native
 Linux or macOS builds. Use the port's instructions for integrated hosts.
 
 If setup fails
-Download Garage-Lens-0.6.1-manual.zip from the release page below.
+Download Garage-Lens-0.6.2-manual.zip from the release page below.
 Install it manually or ask an AI assistant with local file access to
 install it for you. Give it the manual ZIP and your runner folder.
 Ask it to confirm the destination and follow the steps below.
-https://github.com/GreyTheImp/Garage-Lens/releases/tag/v0.6.1
+https://github.com/GreyTheImp/Garage-Lens/releases/tag/v0.6.2
 
 Manual installation
 Install VISE with plugins\vise-luau.asi. The default configuration works.
