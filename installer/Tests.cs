@@ -63,7 +63,8 @@ internal static class Tests {
             {"Nerr.exe","runtime/bin/larp.exe"},{"Bloody.exe","files/bin/bloody-game.exe"},
             {"Visix.exe","VisixHustler/native/darner.exe"},{"SHI8.exe","engine/native/shi8-game.exe"},
             {"HustlerAMD.exe","amd/hustler.exe"},{"beer-launcher.exe","bin/beer.exe"},
-            {"sunset-launcher.exe","sunset.exe"},{"LARP-Vega.exe","Vega/Stable/vodka-sync56v10.exe"}
+            {"sunset-launcher.exe","sunset.exe"},{"LARP-Vega.exe","Vega/Stable/vodka-sync56v10.exe"},
+            {"cnf-mods.exe","bin/cnf.exe"}
         };
         foreach(var pair in redirects){
             string dir=Path.Combine(root,Path.GetFileNameWithoutExtension(pair.Key));
@@ -197,6 +198,38 @@ internal static class Tests {
         Assert(!Setup.Installed(selected)&&Setup.Check(selected,false)==null,"uninstall keeps selected host");
         Console.WriteLine("PASS isolated install and removal in a two-runtime package");
     }
+    static void TestCnf(string root,Setup.Release release,byte[] data){
+        var manager=Make(root,"cnf-mods.exe");
+        var launch=Make(root,"launch.cmd");
+        var bin=Path.GetDirectoryName(Make(root,"bin/cnf.exe"));
+        var loader=Make(bin,"avrt.dll");
+        Make(bin,"cnf-loader/placeholder.dll");
+        Make(bin,"SDL3.dll");
+        Make(bin,"cnf-mods.exe");
+        Assert(Setup.Find(manager,false).Single()==bin&&Setup.Find(launch,false).Single()==bin,"CNF package and manager select bin");
+        Assert(Setup.BuildLabel(bin)=="CNF  /  cnf.exe"&&Setup.ViseBlock(bin)==null,"CNF without VISE");
+        Setup.InstallVise(bin,release,data,"",n=>{});
+        string version;
+        Assert(Setup.Check(bin,false,out version)==null&&version==release.Number,"CNF Windows bundle");
+        var luau=Path.Combine(bin,"plugins/vise-luau.asi");
+        var disabled=Path.Combine(bin,"plugins/.disabled/vise-luau.asi");
+        Directory.CreateDirectory(Path.GetDirectoryName(disabled));
+        File.Move(luau,disabled);
+        Assert(Setup.Check(bin,false).Contains("Luau is disabled")&&Setup.ViseBlock(bin)!=null,"CNF respects disabled Luau");
+        File.Move(disabled,luau);
+        var ini=Make(bin,"plugins/GarageLens/GarageLens.ini","[Preview]\nLeftPercent=23");
+        var extra=Make(bin,"plugins/.disabled/vise-mnk.asi","disabled");
+        Setup.Apply(bin,false,n=>{});
+        Assert(Setup.Installed(bin)&&File.Exists(Path.Combine(bin,"scripts/GarageLens.luau"))&&
+            !Directory.Exists(Path.Combine(root,"plugins"))&&!Directory.Exists(Path.Combine(root,"scripts")),"CNF only updates bin");
+        Assert(File.ReadAllText(ini).Contains("LeftPercent=23")&&File.ReadAllText(extra)=="disabled"&&
+            File.ReadAllText(loader)=="sample","CNF manager, loader and settings preserved");
+        Setup.Apply(bin,true,n=>{});
+        Assert(!Setup.Installed(bin)&&Setup.Check(bin,false)==null,"CNF removal preserves VISE");
+        Host(root);
+        Assert(Setup.Find(root,false).Single()==bin,"never mistake cnf-mods for the game, even with host files");
+        Console.WriteLine("PASS CNF package, active bin, disabled components, install and removal on VISE {0}",version);
+    }
     static void TestReleases(){
         var header=File.ReadAllText("source/vise.h");
         Setup.CheckHeader(header.Replace("} vise_host_api_v1;","int appended; } vise_host_api_v1;"));
@@ -204,8 +237,8 @@ internal static class Tests {
         Reject(()=>Setup.CheckHeader(header.Replace("*register_tick","*different")),"host ABI changed");
         Reject(()=>Setup.CheckHeader(header.Replace("*draw_canvas","*different")),"HUD ABI changed");
         Assert(Setup.OfferBaseline("","1.3.0")&&Setup.OfferBaseline("0.9.7","1.3.0")&&
-            Setup.OfferBaseline("1.1.0","1.3.0")&&!Setup.OfferBaseline("1.2.0","1.3.0")&&!Setup.OfferBaseline("1.3.0","1.4.0")
-            &&!Setup.OfferBaseline("","1.2.0"),"fallback never downgrades");
+            Setup.OfferBaseline("1.2.0","1.3.0")&&!Setup.OfferBaseline(Setup.Baseline.Number,"1.3.0")&&!Setup.OfferBaseline("1.3.0","1.4.0")
+            &&!Setup.OfferBaseline("",Setup.Baseline.Number),"fallback never downgrades");
         var r=new Setup.Release{Number="1.10.2"};
         var asset=new{name=r.Bundle+".zip",browser_download_url=r.Url,state="uploaded",size=12345,digest="sha256:"+new string('a',64)};
         var json=new JavaScriptSerializer().Serialize(new{tag_name="v1.10.2",draft=false,prerelease=false,assets=new[]{asset}});
@@ -276,7 +309,7 @@ internal static class Tests {
                 "target/diag/revictory.exe","larp/bin/larpslop.exe","gimzzy.exe","bin/larp-zer0.exe","dilih/bin/dilih.exe",
                 "jaxe/bin/jaxe.exe","vesper/vesper.exe","foxhound.exe","darner.exe","oceandrive.exe","vodka-rdna.exe","thanos-larp.exe",
                 "engine/aura.exe","sousa/bin/SousaTrashBIN.exe","cnf-larp.exe","target/fast/kestrel-next.exe","target/dist/miniVI.exe","bin/LeonidaLarpCity.exe",
-                "J-Box.exe","bin/CNF-Inevitable.exe","VCRR.exe","bin/DelusionFix.exe","bin/SAS larp.exe",
+                "J-Box.exe","bin/CNF-Inevitable.exe","bin/cnf.exe","VCRR.exe","bin/DelusionFix.exe","bin/SAS larp.exe",
                 "SomeRandomGame.exe","JHX.exe","VIKit.exe","Clancy.exe","DarlingLucia.exe","bin/victory-amd.exe",
                 "revive-runtime.exe","bin/larp-more-better.exe","larp-battlemage.exe","Larp-Nerr.exe","larp-amd-refined.exe",
                 "WIESZJAK.exe","Yotikz.exe","operation-native-larp.exe","Ryuki.exe","Project H4NN4H.exe","Rodrion VI.exe",
@@ -322,7 +355,7 @@ internal static class Tests {
             Assert(Setup.Check(root,false)!=null,"integrated host");
             Host(root);Make(root,"vise.ini","[vise]\n;enable_overlay = true\nenable_overlay = false");
             Assert(Setup.Check(root,false)!=null,"disabled HUD");
-            foreach(string ver in new[]{"0.5.0","0.5.2","0.6.0","0.6.2","0.7.0","0.8.0","0.9.0","0.9.7","0.10.0","1.0.0","1.2.0"}){
+            foreach(string ver in new[]{"0.5.0","0.5.2","0.6.0","0.6.2","0.7.0","0.8.0","0.9.0","0.9.7","0.10.0","1.0.0","1.2.0","1.2.6"}){
                 Make(root,"vise-bundle.json",Manifest(ver));
                 Make(root,"vise.ini","[vise]\ngame_tick = frame\n;enable_overlay = false\n[luau]\nmax_scripts = 32\n");
                 string detected;
@@ -354,6 +387,8 @@ internal static class Tests {
             var release=Setup.Lookup();
             Setup.VerifySdk(release,true);
             byte[] data=Setup.Fetch(release,n=>{});
+            if(release.Number==Setup.Baseline.Number)
+                Assert(release.Digest==Setup.Baseline.Digest&&release.Size==Setup.Baseline.Size,"verified fallback pinned to release");
             data[0]^=1;
             try{Setup.InstallVise(clean,release,data,"",n=>{});throw new Exception("digest not checked");}catch(InvalidDataException){}
             Assert(Setup.ViseBlock(clean)==null,"reject changed download");
@@ -366,7 +401,8 @@ internal static class Tests {
             Assert(Setup.Check(clean,false,out actual)==null&&actual==release.Number,"official VISE bundle");
             Preview(clean,true);
             TestMultiRuntime(Path.Combine(baseDir,@"Ports\KXR"),release,data);
-            foreach(var prior in new[]{"0.5.0","0.9.1","0.9.7","1.1.0"})
+            TestCnf(Path.Combine(baseDir,"CNF"),release,data);
+            foreach(var prior in new[]{"0.5.0","0.9.1","0.9.7","1.1.0","1.2.0"})
                 TestUpgrade(Path.Combine(baseDir,"Upgrade-"+prior),release,data,prior);
             Assert(Setup.CanUpgrade(clean,actual),"available for future upgrades");
             Setup.Apply(clean,false,n=>{});

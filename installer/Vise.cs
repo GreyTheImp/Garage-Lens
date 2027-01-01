@@ -16,7 +16,8 @@ internal static partial class Setup {
     };
     static readonly string[] Extras={
         "ViceHook.dll","plugins/vise-menu.asi","plugins/vise-mnk.asi","plugins/vise-vfs.asi",
-        "plugins/vise-textures.asi","plugins/vise-console.asi","plugins/.disabled/vise-console.asi"
+        "plugins/vise-textures.asi","plugins/vise-console.asi","plugins/.disabled/vise-console.asi",
+        "plugins/vise_table_merge.dll"
     };
     internal static string ViseBlock(string root){
         var problem=Check(root,true);

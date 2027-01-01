@@ -12,12 +12,12 @@ using System.Security.Cryptography;
 
 [assembly: AssemblyTitle("Garage Lens Setup")]
 [assembly: AssemblyProduct("Garage Lens")]
-[assembly: AssemblyVersion("0.6.1.0")]
-[assembly: AssemblyFileVersion("0.6.1.0")]
-[assembly: AssemblyInformationalVersion("0.6.1 beta")]
+[assembly: AssemblyVersion("0.6.2.0")]
+[assembly: AssemblyFileVersion("0.6.2.0")]
+[assembly: AssemblyInformationalVersion("0.6.2 beta")]
 
 internal static partial class Setup {
-    internal const string Version="0.6.1";
+    internal const string Version="0.6.2";
     internal const string ViseUrl="https://github.com/letilav0/VISE/releases/latest";
     internal const string MissingVise="VISE is incomplete or missing • ";
     internal const string UpgradeNeeded="Update VISE before installing Garage Lens. Version 0.5.0 or later is required.";
@@ -74,6 +74,8 @@ internal static partial class Setup {
             return "Tequila Native shares the main VISE host. Select the parent Tequila folder.";
         foreach(string f in new[]{"vise_core.dll","xinput1_4.dll","vise.ini","plugins/vise-luau.asi","profiles/1.0.2.1.json","profiles/natives.1.0.2.1.json"}){
             if(integrated&&f=="xinput1_4.dll")continue;
+            if(f=="plugins/vise-luau.asi"&&Component(root,f)!=f)
+                return "VISE Luau is disabled. Enable vise-luau.asi in your mod manager, then refresh.";
             if(!File.Exists(Path.Combine(root,f))){
                 if(integrated||Directory.Exists(Path.Combine(root,"script-host")))return "Integrated VISE is incomplete. Enable Luau and repair the host in your launcher.";
                 return MissingVise+f;

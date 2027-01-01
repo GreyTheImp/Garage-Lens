@@ -10,7 +10,7 @@ internal static partial class Setup {
     // PortRadar display names can refer to front ends, plugins or entire packages.
     const RegexOptions NameOptions=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
     static readonly Regex Runner=new Regex(@"^(?:(?:larp|cnf-larp|vodka|gimzzy|gimmzy|scarlett|thanos|kittygasm|dilih|jaxe|sousa|mini(?:xs|vi)|darner|(?:re|n)?victory|oceandrive|vesper|flint-vi|pengvin|aura)[\w. -]*|"+
-        @"foxhound|nerr|harp|darp-core|kestrel(?:-next)?|vibox|ghostx(?:-engine)?|viking(?:-engine)?|legend(?:-fac)?|vice(?:-tay)?|xmem(?:-win)?|ditto|"+
+        @"cnf|foxhound|nerr|harp|darp-core|kestrel(?:-next)?|vibox|ghostx(?:-engine)?|viking(?:-engine)?|legend(?:-fac)?|vice(?:-tay)?|xmem(?:-win)?|ditto|"+
         @"clancy|ctavi|darlinglucia|fatality|justcity|kovak|leila|leonida|palmline|ravana|revive-runtime|sixmoon|vivid|xcl|whiskey|"+
         @"somerandomgame|delusionfix|wieszjak|yotikz|leonidalarpcity|vikit|vcrr|project[ -]?h4nn4h|jhx|j-?box|sas[ -]?larp|rodrion[ -]?vi|operation-native-larp|ryuki|cnf-inevitable|"+
         @"(?:tequila|cointosser|lmb|fidelity-hustler|vibox|yotikz|vcrr|dagorhir|inevitable)(?:[_. -][\w. -]+)?|"+
@@ -20,7 +20,7 @@ internal static partial class Setup {
         @"^(?:game_|gta|kelvaroq|coroq|vc_redist|build-script-|shadermaker|packtool|tequila-native|darner-native|larp-(?:convert|baker|shader-baker|pack))|"+
         @"^(?:larp-vega|larp-switch|nerr|visix|bloody|bloody-builder|shi8|shi8-native|hustleramd|vodka-native|jbox-native-make|shiraz-native(?:-start)?|probe|make-pack)\.exe\z|"+
         @"^(?:LarpSandwich|larp-frontier|larpgpufixer|dilih-stable|gim[mz]zylarp|golden[ -]?hour|darp|bandaid|KXR|Delusion|QuicksilverVI|"+
-        @"ignition|xsemu|revive|dxc|cargo|rustc|GarageLensCheck|Get_Images)\.exe\z",NameOptions);
+        @"ignition|xsemu|revive|dxc|cargo|rustc|cnf-mods|GarageLensCheck|Get_Images)\.exe\z",NameOptions);
     static readonly string[] Layouts={"","bin","bin/OptiScalerRuntime","engine","runtime","runtime/bin","larp/bin","vodka/bin",
         "minixs/bin","dilih/bin","jaxe/bin","sousa/bin","vesper","larp","vodka","LarpSandwich/bin","aura/engine",
         "build/bin","build/ninja-release/bin","dist/bin","release","fast","diag","dist","runner","runner/bin","x64/Release",
@@ -95,6 +95,7 @@ internal static partial class Setup {
         var exe=Executable(root);
         var dir=new DirectoryInfo(root);
         bool native=dir.Name.Equals("native",StringComparison.OrdinalIgnoreCase);
+        if(String.Equals(exe,"cnf.exe",StringComparison.OrdinalIgnoreCase))return "CNF  /  "+exe;
         if(exe!=null&&exe.StartsWith("tequila",StringComparison.OrdinalIgnoreCase))
             return (native?"Tequila Native":"Tequila Classic")+"  /  "+exe;
         if(native&&exe!=null)return "Native  /  "+exe;

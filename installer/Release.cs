@@ -73,8 +73,8 @@ internal static partial class Setup {
     internal sealed class UnsupportedHost:IOException {
         internal UnsupportedHost(string message):base(message){}
     }
-    internal static readonly Release Baseline=new Release{Number="1.2.0",Size=19201880,
-        Digest="52838D2A19B1D103F64C2664189B682C08FFA82B38C23D4B4D8AA0F9E6D97EE6"};
+    internal static readonly Release Baseline=new Release{Number="1.2.6",Size=20890570,
+        Digest="C375EF5C80E5476807806F024A486E712086D36AF450512FFC001B3A68D5CA62"};
     internal static bool OfferBaseline(string current,string target){
         var baseline=new System.Version(Baseline.Number);
         return new System.Version(target)>baseline&&(current==""||new System.Version(current)<baseline);
