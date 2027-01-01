@@ -45,6 +45,7 @@ struct State {
  bool verbose() const {auto end=testUntil.load();return debug||(end&&GetTickCount64()<end);}
  string note;DWORD64 noteUntil=0;
  uint32_t canvas=0,uploaded=0;
+ uint64_t canvasFailedAt=0;
  bool autoVenturas=true;
  double delay=0;bool prevL=false;
  fs::path folder;
@@ -135,6 +136,15 @@ void VISE_CALL tick(void* ctx,double dt) noexcept try{
  if(l&&!s.prevL){s.enabled=!s.enabled.load();hide(s);tell(s,s.enabled?"Garage Lens   ON":"Garage Lens   OFF");}
  s.prevL=l;
 }catch(...){}
+// A renderer reset can leave the cached canvas unusable. Allow short gaps
+// during a resize before rebuilding it, even if the selection hasn't changed.
+void canvasFailed(State& s,uint64_t now){
+ if(!s.publicHud)return;
+ if(!s.canvasFailedAt){s.canvasFailedAt=now;return;}
+ if(now-s.canvasFailedAt<500)return;
+ s.ui.destroy_canvas(s.ui.ctx,s.canvas);
+ s.canvas=0;s.uploaded=0;s.canvasFailedAt=0;
+}
 void VISE_CALL hud(void* ctx,const vise_draw_api_v1* d) noexcept try{
  auto& s=*(State*)ctx;if(!d||d->size<offsetof(vise_draw_api_v1,measure_text)||!gameWindow())return;
  auto& ui=s.ui;
@@ -162,14 +172,17 @@ void VISE_CALL hud(void* ctx,const vise_draw_api_v1* d) noexcept try{
  if(!s.canvas)s.canvas=ui.create_canvas(ui.ctx,CW,CH);
  if(!s.canvas)return;
  if(s.uploaded!=p.revision){
-   if(!ui.update_canvas(ui.ctx,s.canvas,(uint8_t*)p.pixels->data(),p.pixels->size()*4,CW*4))return;
+   if(!ui.update_canvas(ui.ctx,s.canvas,(uint8_t*)p.pixels->data(),p.pixels->size()*4,CW*4)){
+     canvasFailed(s,now);return;
+   }
    s.uploaded=p.revision;
  }
  auto box=cardBounds(W,H,s.xPercent,s.yPercent,s.widthPercent);
  if(ui.draw_canvas(ui.ctx,s.canvas,box.x,box.y,box.w,box.h,1,1,1,1)){
+   s.canvasFailedAt=0;
    s.canvasTime=GetTickCount64();
    reportDraw(s,p);
- }
+ }else canvasFailed(s,now);
 }catch(...){}
 
 void updateWindow(State& s,WindowCard& card,uint64_t& since){
@@ -236,7 +249,7 @@ DWORD WINAPI threadMain(void* arg){
 }
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* host,vise_plugin_info_v1* info) try{
  vise::Host api(host);if(api.check()!=VISE_OK||instance)return VISE_ERR_ABI_MISMATCH;
- if(vise::fill_info(info,"Garage Lens","0.6.1","Garage Lens contributors")!=VISE_OK)return VISE_ERR_INVALID_ARG;
+ if(vise::fill_info(info,"Garage Lens","0.6.2","Garage Lens contributors")!=VISE_OK)return VISE_ERR_INVALID_ARG;
  auto s=make_unique<State>();s->host=api;
  HMODULE self=nullptr;wchar_t file[2048]{};
  if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,(LPCWSTR)&threadMain,&self)||!GetModuleFileNameW(self,file,2048))return VISE_ERR_UNAVAILABLE;
@@ -277,7 +290,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host,vise_plugin_info_v1* info) try{
  }
  s->worker=CreateThread(nullptr,0,threadMain,s.get(),0,nullptr);
  if(!s->worker){detachPhone(*s);api.unregister_hud(s->hud);api.unregister_tick(s->tick);return VISE_ERR_UNAVAILABLE;}
- instance=s.release();api.log(VISE_LOG_INFO,"Garage Lens 0.6.1 loaded on VISE ABI "+to_string(host->abi_major)+"."+to_string(host->abi_minor));return VISE_OK;
+ instance=s.release();api.log(VISE_LOG_INFO,"Garage Lens 0.6.2 loaded on VISE ABI "+to_string(host->abi_major)+"."+to_string(host->abi_minor));return VISE_OK;
 }catch(...){return VISE_ERR_INTERNAL;}
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1*){
  auto* s=instance;if(!s)return;
