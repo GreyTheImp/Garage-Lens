@@ -1,0 +1,25 @@
+[package]
+name = "garage-lens"
+description = "Garage Lens VISE plugin and Luau script for the title, ported to PengVIn native Linux Mod ABI v1"
+version = "0.7.0-pengvin.2"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+pengvin-mod = { path = "../sdk/pengvin-mod" }
+png = "0.18.1"
+vise-bridge = { path = "../vise-bridge" }
+
+[build-dependencies]
+cc = { version = "1.11.3", features = ["parallel"] }
+
+[profile.quick]
+inherits = "release"
+lto = "off"
+incremental = true
+
+[workspace]
