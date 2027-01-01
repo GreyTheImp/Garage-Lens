@@ -15,8 +15,6 @@ Highlight a car or bike in Scooter Bros to see its portrait beside the phone. Th
 
 **PengVIn (native Linux):** The [PengVIn build](pengvin/README.md) provides automatic, individual snapshots of registered vehicles, including their recorded customizations. It requires PengVIn 0.3.1 and VISE. See its build instructions and compatibility details.
 
-**Vodka (Windows x64):** The [Vodka build](vodka/README.md) provides the same automatic 528 × 312 vehicle snapshots using VISE 0.9.8. The Windows plugin loaded in an isolated Vodka run and its offline preview checks passed. Live background capture in Vodka remains unverified.
-
 ## Install or update
 
 1. Close the game and run **Garage-Lens-Setup.exe** on Windows 10 or 11 x64 with .NET Framework 4.8.
