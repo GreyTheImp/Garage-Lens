@@ -1,6 +1,15 @@
-# Runner guide for Garage Lens 0.6.1
+# Runner guide for Garage Lens 0.6.2
 
 **Use the VISE root that serves your current game session.** Open the newest `vise.log`, check the first line for the root, and look for the matched target `1.0.2.1`. Close the game before changing files. Setup selects one runtime at a time. The manual ZIP goes into that VISE root, with `plugins` and `scripts` side by side.
+
+## CNF 2.0 on Windows
+
+1. Close the game and the mod manager. Select the CNF folder in setup, drop `cnf-mods.exe` onto it, or browse to `bin/cnf.exe`. Check that the selected folder ends in `bin`.
+2. If `bin/vise.log` already reports VISE 1.2.6, keep that installation. Enable `vise-luau.asi` in your manager if necessary. Choose **Update / repair** or **Install Garage Lens**.
+3. For a manual update, merge `plugins` and `scripts` into `bin`. Keep `plugins/GarageLens/GarageLens.ini`. Leave the CNF loader, the separate `mods` folder and the game data alone.
+4. Enable both Garage Lens components in your manager. Open Scooter Bros in story mode, highlight a vehicle and check the card beside the phone. Look for `Garage Lens 0.6.2 loaded` and `Garage Lens: native phone reader ready` in the same session.
+
+The installation and offline checks covered CNF 2.0 build `ee424ca0e9`, cnf-loader 0.3.6 and VISE 1.2.6. An in-game check of the phone on this build is still pending.
 
 ## Tequila
 
@@ -10,7 +19,7 @@
 | [Native](https://github.com/recompdev/tequila/blob/main/docs/native-version.md) with its own VISE | Prepare the game first. Select `native/tequila.exe`. The file named `tequila-native.exe` is the builder. |
 | [Native using the main VISE host](https://github.com/recompdev/tequila/blob/main/native/crates/tequila-pc/src/mods.rs) | Install once in the main folder. Confirm the root in the log before adding a second copy. |
 
-If each mode has its own VISE host, update both. If your manager disabled Garage Lens, enable both `GarageLens.asi` and `GarageLens.luau` after updating. Setup preserves disabled files. Look for `Garage Lens 0.6.1 loaded` and `Garage Lens: native phone reader ready` in the same session.
+If each mode has its own VISE host, update both. If your manager disabled Garage Lens, enable both `GarageLens.asi` and `GarageLens.luau` after updating. Setup preserves disabled files. Look for `Garage Lens 0.6.2 loaded` and `Garage Lens: native phone reader ready` in the same session.
 
 **In-game check** · Tequila Native on Windows with VISE 1.2.0 loaded the reader and the Luau script. The log recorded 12 entries and HUD submissions for the Emerus, Baller ST-D and Elegy Venturas BLVD. The automated 23-selection route stopped early when focus changed. Classic was checked offline using the original game image.
 
