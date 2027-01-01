@@ -1,0 +1,21 @@
+Garage Lens for VODKA 0.7.0-vodka.5 (Windows x64 preview)
+
+1. Close the game. Locate the active runner folder containing vise_core.dll.
+   Use VISE with Luau and HUD enabled for title build 1.0.2.1.
+   Tested loader bundle https://github.com/letilav0/VISE/releases/tag/v0.9.8
+2. Back up the existing Garage Lens plugin, script and configuration.
+   Copy GarageLens.asi into plugins and scripts/GarageLens.luau into scripts.
+3. Copy studio.png, badges.png, portraits, standouts and NOTICE.txt from
+   the repository's plugins/GarageLens folder into plugins/GarageLens.
+   Copy vodka/GarageLens.ini there or keep your customized INI.
+4. Launch and highlight a registered vehicle in Scooter Bros. The default
+   card uses Studio portraits. Ctrl+Shift+L toggles the preview.
+
+Optional background photography
+Close the game. Remove ViceGaragePics.asi from the active plugins folder
+before enabling capture because both use the same camera hooks. Set
+AutomaticSnapshots=1 under [Preview] in plugins/GarageLens/GarageLens.ini
+and restart. Stand outdoors on dry land and allow time for each photo.
+Check vise.log beside vise_core.dll for Garage Lens messages.
+Set AutomaticSnapshots=0 and restart to return to Studio cards.
+Native Windows gameplay verification is pending. See README.md for checks.
